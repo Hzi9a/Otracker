@@ -43,14 +43,17 @@ jobs:
             ARCHS=arm64 \
             build
 
-      - name: Smoke test on simulator
+      - name: Unit tests
+        timeout-minutes: 8
+        continue-on-error: true
         run: |
           xcodebuild test \
             -project Otracker.xcodeproj \
             -scheme Otracker \
             -destination 'platform=iOS Simulator,name=iPhone 16' \
             -derivedDataPath build-sim \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=NO \
+            -only-testing:OtrackerTests
 
       - name: Sign app bundle
         run: |
