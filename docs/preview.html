@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Otracker UI preview</title>
+<style>
+  :root {
+    --bg: #0C0C0C;
+    --panel: #161616;
+    --fill: #1A1A1A;
+    --raised: #242424;
+    --line: #2E2E2E;
+    --line-strong: #4B4B4B;
+    --dim: #6A6A6A;
+    --muted: #8F8F8F;
+    --body: #AEAEAE;
+    --strong: #DBDBDB;
+    --heading: #FAFAFA;
+    --accent: #6B8FFF;
+    --danger: #FF6B6B;
+    --mono: "SF Mono", "Menlo", "DejaVu Sans Mono", monospace;
+    --sans: -apple-system, "SF Pro Text", "Inter", "Helvetica Neue", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); }
+  body {
+    font-family: var(--sans);
+    color: var(--body);
+    display: flex;
+    gap: 54px;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 44px;
+  }
+  .phone {
+    width: 414px;
+    height: 896px;
+    border: 1px solid #242424;
+    border-radius: 46px;
+    padding: 9px;
+    background: #050505;
+    box-shadow: 0 30px 80px rgba(0,0,0,.55);
+    flex: none;
+  }
+  .screen {
+    width: 100%;
+    height: 100%;
+    border-radius: 38px;
+    background: var(--bg);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  .statusbar {
+    height: 44px;
+    padding: 14px 26px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    font: 600 13px/1 var(--sans);
+    color: var(--heading);
+    letter-spacing: .2px;
+    flex: none;
+  }
+  .statusbar span:last-child { font-family: var(--mono); font-weight: 400; font-size: 11px; opacity: .9; }
+  .hairline { height: 1px; background: var(--line); flex: none; }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 9px;
+    font-weight: 500;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .mono { font-family: var(--mono); }
+
+  /* header */
+  .apphead {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 8px 18px 11px;
+  }
+  .wordmark { font: 500 16px/1 var(--mono); letter-spacing: 2.4px; color: var(--heading); }
+  .sub { font-size: 8px; letter-spacing: 1.6px; color: var(--dim); margin-top: 4px; }
+  .headicons { margin-left: auto; display: flex; align-items: center; gap: 2px; color: var(--body); }
+  .headicons div { width: 30px; height: 30px; display: grid; place-items: center; font-size: 16px; }
+  .headicons div.primary { color: var(--heading); }
+
+  .rail { height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 18px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: none; }
+  .dot.dim { background: var(--dim); }
+  .rail .right { margin-left: auto; color: var(--dim); }
+
+  .session {
+    display: flex;
+    padding-left: 0;
+    padding-right: 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  .session .bar { width: 2px; background: transparent; flex: none; }
+  .session.working .bar { background: var(--accent); }
+  .session .content { flex: 1; padding: 14px 0 14px 14px; }
+  .session .t { display: flex; align-items: baseline; gap: 8px; }
+  .session .title {
+    font: 500 14px/1.25 var(--mono);
+    color: var(--heading);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .session .age { margin-left: auto; font: 9px/1 var(--mono); color: var(--dim); flex: none; }
+  .session .meta { display: flex; align-items: center; gap: 7px; margin-top: 9px; }
+  .session .dir { font: 10px/1 var(--mono); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .session .agent { margin-left: auto; font: 9px/1 var(--mono); letter-spacing: .7px; color: var(--dim); }
+  .pulse {
+    width: 14px; height: 14px; border-radius: 50%;
+    border: 1px solid rgba(107,143,255,.5);
+    display: grid; place-items: center; flex: none;
+  }
+  .pulse i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); display: block; }
+  .elapsed { font: 500 11px/1 var(--mono); letter-spacing: .8px; color: var(--accent); }
+  .foot {
+    padding: 22px 18px 10px;
+    font: 9px/1.6 var(--mono);
+    color: var(--dim);
+  }
+
+  /* chat */
+  .chathead { display: flex; align-items: center; gap: 6px; padding: 5px 8px 7px; }
+  .back { width: 36px; height: 36px; display: grid; place-items: center; color: var(--body); font-size: 19px; }
+  .chathead .titles { flex: 1; min-width: 0; }
+  .chathead .title { font: 500 14px/1.2 var(--mono); color: var(--heading); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chathead .subtitle { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+  .chathead .subtitle .dir { font: 9px/1 var(--mono); color: var(--dim); }
+  .docicon { width: 32px; height: 32px; display: grid; place-items: center; color: var(--body); font-size: 15px; }
+
+  .transcript { flex: 1; overflow: hidden; padding: 6px 16px 0; }
+  .msg { padding: 8px 0; }
+  .userrow { display: flex; justify-content: flex-end; padding: 8px 0; }
+  .userbubble { background: var(--raised); padding: 12px; max-width: 84%; }
+  .userbubble .text { font-size: 15px; line-height: 1.45; color: var(--heading); margin-top: 6px; }
+  .assistant { padding: 10px 0 4px; }
+  .metahead { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; }
+  .metahead .m { font: 9px/1 var(--mono); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px; }
+  .metahead .time { margin-left: auto; font: 9px/1 var(--mono); color: var(--dim); }
+  .bodytext { font-size: 15px; line-height: 1.5; color: var(--body); margin: 0 0 10px; }
+  .tool { display: flex; gap: 8px; padding: 5px 0; }
+  .tool .bar { width: 2px; background: var(--line-strong); }
+  .tool.running .bar { background: var(--accent); }
+  .tool .name { font: 500 10px/1 var(--mono); letter-spacing: 1px; color: var(--strong); }
+  .tool .state { font: 8px/1 var(--mono); letter-spacing: .8px; color: var(--line-strong); margin-left: 8px; }
+  .tool.running .state { color: var(--accent); }
+  .tool .sum { font: 10px/1.4 var(--mono); color: var(--muted); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .idleline { display: flex; align-items: center; gap: 10px; padding: 16px 0; }
+  .idleline .rule { flex: 1; height: 1px; background: var(--line); }
+  .idleline .label { font: 9px/1 var(--mono); letter-spacing: 1.4px; color: var(--dim); }
+
+  .workingstrip {
+    height: 38px; background: var(--panel);
+    display: flex; align-items: center; gap: 8px; padding: 0 16px;
+    flex: none;
+  }
+  .stopbtn {
+    margin-left: auto; height: 26px; padding: 0 10px; display: grid; place-items: center;
+    border: 1px solid var(--line-strong); color: var(--danger);
+    font: 500 10px/1 var(--mono); letter-spacing: 1.1px;
+  }
+  .composer { display: flex; align-items: flex-end; gap: 8px; padding: 10px 12px 8px; flex: none; }
+  .editor {
+    flex: 1; height: 78px; background: var(--panel); border: 1px solid var(--line);
+    padding: 12px; font: 10px/1 var(--mono); color: var(--dim); letter-spacing: 1.1px;
+  }
+  .send {
+    width: 46px; height: 46px; background: var(--heading); color: var(--bg);
+    display: grid; place-items: center; font-size: 19px; flex: none;
+  }
+  .homebar { height: 22px; display: grid; place-items: center; flex: none; }
+  .homebar i { width: 134px; height: 5px; border-radius: 3px; background: #3a3a3a; display: block; }
+
+  /* setup */
+  .setup { padding: 20px 24px 0; }
+  .setup .title { font: 32px/1 var(--mono); letter-spacing: 4px; color: var(--heading); margin-top: 6px; }
+  .setup .lede { font-size: 15px; line-height: 1.5; color: var(--body); margin: 12px 0 24px; }
+  .fieldlabel { font: 500 9px/1 var(--mono); letter-spacing: 1.5px; color: var(--muted); text-transform: uppercase; margin-bottom: 7px; }
+  .field {
+    height: 46px; border: 1px solid var(--line); background: var(--panel);
+    display: flex; align-items: center; padding: 0 12px;
+    font: 13px/1 var(--mono); color: var(--dim); margin-bottom: 14px;
+  }
+  .cta {
+    height: 46px; background: var(--heading); color: var(--bg);
+    display: grid; place-items: center; font: 500 12px/1 var(--mono); letter-spacing: 1.4px;
+    margin-top: 4px;
+  }
+  .note { font: 12px/1.5 var(--sans); color: var(--muted); margin-top: 18px; }
+  .code { font: 12px/1 var(--mono); color: var(--strong); background: var(--panel); border: 1px solid var(--line); padding: 12px; margin-top: 10px; }
+</style>
+</head>
+<body>
+  <div class="phone"><div class="screen">
+    <div class="statusbar"><span>9:41</span><span>5G · 84%</span></div>
+    <div class="apphead">
+      <div class="mark" data-size="30"></div>
+      <div>
+        <div class="wordmark">OTRACKER</div>
+        <div class="eyebrow sub">Remote for opencode</div>
+      </div>
+      <div class="headicons"><div>↻</div><div class="primary">+</div><div>⚙</div></div>
+    </div>
+    <div class="hairline"></div>
+    <div class="rail">
+      <span class="dot"></span>
+      <span class="eyebrow" style="color:var(--accent)">Linked</span>
+      <span class="mono" style="font-size:9px;color:var(--dim)">· v2.5.1</span>
+      <span class="eyebrow right">6 sessions</span>
+    </div>
+    <div class="hairline"></div>
+
+    <div class="session working">
+      <div class="bar"></div>
+      <div class="content">
+        <div class="t"><div class="title">Otracker iPhone client</div><div class="age">12S</div></div>
+        <div class="meta">
+          <span class="pulse"><i></i></span>
+          <span class="eyebrow" style="color:var(--accent)">Working</span>
+          <span class="elapsed">04:12</span>
+          <span class="agent">BUILD</span>
+        </div>
+      </div>
+    </div>
+    <div class="session">
+      <div class="bar"></div>
+      <div class="content">
+        <div class="t"><div class="title">Fix window resize race</div><div class="age">8M</div></div>
+        <div class="meta"><span class="dot dim"></span><span class="eyebrow">Succeeded</span><span class="dir">sway-config</span><span class="agent">PLAN</span></div>
+      </div>
+    </div>
+    <div class="session">
+      <div class="bar"></div>
+      <div class="content">
+        <div class="t"><div class="title">Add retry to upload queue</div><div class="age">41M</div></div>
+        <div class="meta"><span class="dot dim"></span><span class="eyebrow">Succeeded</span><span class="dir">api-server</span><span class="agent">BUILD</span></div>
+      </div>
+    </div>
+    <div class="session">
+      <div class="bar"></div>
+      <div class="content">
+        <div class="t"><div class="title">Document the plugin API</div><div class="age">2H</div></div>
+        <div class="meta"><span class="dot dim"></span><span class="eyebrow" style="color:var(--danger)">Failed</span><span class="dir">docs</span><span class="agent">BUILD</span></div>
+      </div>
+    </div>
+    <div class="session">
+      <div class="bar"></div>
+      <div class="content">
+        <div class="t"><div class="title">Tighten the diff renderer</div><div class="age">5H</div></div>
+        <div class="meta"><span class="dot dim"></span><span class="eyebrow">Succeeded</span><span class="dir">otracker</span><span class="agent">BUILD</span></div>
+      </div>
+    </div>
+    <div class="session">
+      <div class="bar"></div>
+      <div class="content">
+        <div class="t"><div class="title">Investigate the slow test</div><div class="age">1D</div></div>
+        <div class="meta"><span class="dot dim"></span><span class="eyebrow">Interrupted</span><span class="dir">web-app</span><span class="agent">BUILD</span></div>
+      </div>
+    </div>
+
+    <div class="foot">The list follows the server live. Tap + to start a session in any directory.</div>
+    <div style="flex:1"></div>
+    <div class="homebar"><i></i></div>
+  </div></div>
+
+  <div class="phone"><div class="screen">
+    <div class="statusbar"><span>9:41</span><span>5G · 84%</span></div>
+    <div class="chathead">
+      <div class="back">‹</div>
+      <div class="titles">
+        <div class="title">Otracker iPhone client</div>
+        <div class="subtitle"><span class="dot" style="width:5px;height:5px"></span><span class="eyebrow" style="font-size:8px;color:var(--accent)">Working</span><span class="mono" style="font-size:8px;color:var(--dim)">·</span><span class="dir">otracker</span></div>
+      </div>
+      <div class="docicon">▤</div>
+    </div>
+    <div class="hairline"></div>
+
+    <div class="transcript">
+      <div class="userrow">
+        <div class="userbubble">
+          <div class="eyebrow" style="color:var(--dim)">You · 09:37</div>
+          <div class="text">Add the retry button to the settings screen and run the tests.</div>
+        </div>
+      </div>
+
+      <div class="assistant">
+        <div class="metahead">
+          <span class="eyebrow">Build</span>
+          <span class="m">deepseek-v4.1-flash</span>
+          <span class="time">09:37</span>
+        </div>
+        <p class="bodytext">I found the settings view and added a retry action. The tests now cover the disabled state while a request is in flight.</p>
+
+        <div class="tool">
+          <div class="bar"></div>
+          <div style="flex:1;min-width:0">
+            <div><span class="name">READ</span><span class="state">COMPLETED</span></div>
+            <div class="sum">src/settings/RetryButton.tsx</div>
+          </div>
+        </div>
+        <div class="tool">
+          <div class="bar"></div>
+          <div style="flex:1;min-width:0">
+            <div><span class="name">EDIT</span><span class="state">COMPLETED</span></div>
+            <div class="sum">src/settings/RetryButton.tsx</div>
+          </div>
+        </div>
+        <div class="tool running">
+          <div class="bar"></div>
+          <div style="flex:1;min-width:0">
+            <div><span class="name">SHELL</span><span class="state">RUNNING</span></div>
+            <div class="sum">pnpm test --filter settings</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="idleline"><div class="rule"></div><div class="label">Finished · 01:18</div><div class="rule"></div></div>
+    </div>
+
+    <div class="hairline"></div>
+    <div class="workingstrip">
+      <span class="pulse"><i></i></span>
+      <span class="eyebrow" style="color:var(--accent)">Working</span>
+      <span class="elapsed">01:42</span>
+      <span class="stopbtn">STOP</span>
+    </div>
+    <div class="composer">
+      <div class="editor">WRITE A PROMPT</div>
+      <div class="send">↑</div>
+    </div>
+    <div class="homebar"><i></i></div>
+  </div></div>
+
+  <div class="phone"><div class="screen">
+    <div class="statusbar"><span>9:41</span><span>5G · 84%</span></div>
+    <div class="setup">
+      <div class="mark" data-size="108" style="margin-top:8px"></div>
+      <div class="eyebrow" style="margin-top:24px">Remote for opencode</div>
+      <div class="title">OTRACKER</div>
+      <div class="lede">Send prompts to the agent on your computer, follow long runs, and read every change from your phone.</div>
+
+      <div class="fieldlabel">Server address</div>
+      <div class="field">192.168.1.20:4096</div>
+      <div class="fieldlabel">Password or pairing code</div>
+      <div class="field">••••••••••••••••••••</div>
+      <div class="cta">CONNECT</div>
+
+      <div class="hairline" style="margin-top:28px"></div>
+      <div class="eyebrow" style="margin-top:16px">On your computer</div>
+      <div class="code">opencode serve --hostname 0.0.0.0</div>
+      <div class="note">The password is printed when the server starts. A pairing code from the server also works. Use a Tailscale address to reach the same port from anywhere.</div>
+      <div class="eyebrow" style="margin-top:14px;font-size:9px;color:var(--dim)">Credentials stay in the iOS keychain on this device.</div>
+    </div>
+    <div style="flex:1"></div>
+    <div class="homebar"><i></i></div>
+  </div></div>
+
+<script>
+  const pattern = [
+    "............",
+    "...######...",
+    "..##....##..",
+    ".##......##.",
+    ".##......##.",
+    ".##..oo..##.",
+    ".##..oo..##.",
+    ".##......##.",
+    ".##......##.",
+    "..##....##..",
+    "...######...",
+    "............",
+  ];
+  function mark(size) {
+    const n = 12, cell = size / n, dot = cell * 0.62, r = dot / 2;
+    let svg = `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg">`;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const c = pattern[y][x];
+      if (c === ".") continue;
+      const cx = cell * x + cell / 2, cy = cell * y + cell / 2;
+      svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${c === 'o' ? '#6B8FFF' : '#FAFAFA'}"/>`;
+    }
+    return svg + "</svg>";
+  }
+  document.querySelectorAll(".mark").forEach(el => {
+    el.innerHTML = mark(Number(el.dataset.size || 26));
+    el.style.display = "block";
+    el.style.lineHeight = "0";
+  });
+</script>
+</body>
+</html>

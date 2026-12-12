@@ -1,0 +1,465 @@
+import BackgroundTasks
+import Foundation
+import SwiftUI
+
+enum ConnState: Equatable {
+    case connecting
+    case online
+    case offline(String)
+
+    var label: String {
+        switch self {
+        case .connecting:
+            return "LINKING"
+        case .online:
+            return "LINKED"
+        case .offline(let reason):
+            return reason.uppercased()
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .connecting:
+            return Ink.muted
+        case .online:
+            return Ink.accent
+        case .offline:
+            return Ink.dim
+        }
+    }
+}
+
+@MainActor
+final class AppModel: ObservableObject {
+    static let shared = AppModel()
+
+    @Published var serverURL: String
+    @Published var isConfigured: Bool
+    @Published var state: ConnState
+    @Published var sessions: [SessionInfo] = []
+    @Published var working: [String: Bool] = [:]
+    @Published var statusDetail: [String: LiveStatus] = [:]
+    @Published var serverInfo: ServerInfo?
+    @Published var isLoading = false
+    @Published var lastError: String?
+    @Published var notificationsEnabled: Bool
+    @Published var activeSessionID: String?
+
+    var client: APIClient?
+
+    private enum Keys {
+        static let serverURL = "otracker.server.url"
+        static let secret = "otracker.server.secret"
+        static let notifications = "otracker.notifications"
+    }
+
+    private static let backgroundTaskID = "app.otracker.ios.refresh"
+
+    private var eventTask: Task<Void, Never>?
+    private var listTask: Task<Void, Never>?
+    private var appActive = true
+    private var lastKnownBusy: [String: Bool] = [:]
+    private var busySince: [String: Date] = [:]
+    private var pendingOutcome: [String: String] = [:]
+    private var refreshing = false
+
+    init() {
+        let storedURL = UserDefaults.standard.string(forKey: Keys.serverURL) ?? ""
+        serverURL = storedURL
+        notificationsEnabled = UserDefaults.standard.object(forKey: Keys.notifications) as? Bool ?? true
+        isConfigured = false
+        state = .offline("Not connected")
+
+        if let secret = Keychain.read(Keys.secret),
+           let url = APIClient.normalize(storedURL) {
+            client = APIClient(baseURL: url, secret: secret)
+            isConfigured = true
+            state = .connecting
+        }
+
+        registerBackgroundTask()
+
+        if isConfigured {
+            Task { await self.bootstrap() }
+        }
+    }
+
+    // MARK: - Connection
+
+    func connect(urlString: String, password rawSecret: String) async throws {
+        guard let url = APIClient.normalize(urlString) else {
+            throw APIError.invalidURL
+        }
+        let candidate = rawSecret.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !candidate.isEmpty else {
+            throw APIError.message("Enter the server password or a pairing code.")
+        }
+
+        var secret = candidate
+        var info: ServerInfo
+        do {
+            info = try await APIClient(baseURL: url, secret: candidate).info()
+        } catch {
+            if let api = error as? APIError, case .unauthorized = api {
+                secret = try await APIClient.redeemPairingCode(baseURL: url, code: candidate)
+                info = try await APIClient(baseURL: url, secret: secret).info()
+            } else {
+                throw error
+            }
+        }
+
+        Keychain.save(secret, key: Keys.secret)
+        UserDefaults.standard.set(url.absoluteString, forKey: Keys.serverURL)
+        serverURL = url.absoluteString
+        client = APIClient(baseURL: url, secret: secret)
+        serverInfo = info
+        isConfigured = true
+        state = .online
+        lastError = nil
+
+        startStreams()
+        await refreshSessions()
+        if notificationsEnabled {
+            LocalNotify.requestAuthorization()
+        }
+        scheduleBackgroundRefresh()
+    }
+
+    func reconnect() async {
+        guard let client = client else { return }
+        state = .connecting
+        do {
+            serverInfo = try await client.info()
+            state = .online
+            lastError = nil
+            startStreams()
+            await refreshSessions()
+        } catch {
+            state = .offline("Offline")
+            lastError = friendly(error)
+        }
+    }
+
+    func disconnect() {
+        eventTask?.cancel()
+        eventTask = nil
+        listTask?.cancel()
+        listTask = nil
+        client = nil
+        Keychain.delete(Keys.secret)
+        UserDefaults.standard.removeObject(forKey: Keys.serverURL)
+        serverURL = ""
+        isConfigured = false
+        sessions = []
+        working = [:]
+        statusDetail = [:]
+        lastKnownBusy = [:]
+        busySince = [:]
+        serverInfo = nil
+        lastError = nil
+        state = .offline("Not connected")
+    }
+
+    private func bootstrap() async {
+        guard let client = client else { return }
+        do {
+            serverInfo = try await client.info()
+            state = .online
+            startStreams()
+            await refreshSessions()
+        } catch {
+            state = .offline("Offline")
+            lastError = friendly(error)
+        }
+    }
+
+    // MARK: - Sessions
+
+    func refreshSessions() async {
+        guard let client = client, !refreshing else { return }
+        refreshing = true
+        isLoading = true
+        defer {
+            refreshing = false
+            isLoading = false
+        }
+
+        do {
+            let list = try await client.sessions(limit: 60)
+            apply(list)
+            state = .online
+            lastError = nil
+        } catch {
+            if Task.isCancelled { return }
+            if let api = error as? APIError, case .unauthorized = api {
+                state = .offline("Password rejected")
+            } else {
+                state = .offline("Offline")
+            }
+            lastError = friendly(error)
+        }
+    }
+
+    private func apply(_ list: [SessionInfo]) {
+        sessions = list
+        for session in list {
+            let busy = session.isBusy
+            if busy {
+                pendingOutcome[session.id] = nil
+                if busySince[session.id] == nil,
+                   let started = dateFromMillis(session.time?.busy) {
+                    busySince[session.id] = started
+                }
+            }
+            updateWorking(id: session.id, busy: busy, outcomeHint: session.outcome)
+        }
+    }
+
+    func isWorking(_ session: SessionInfo) -> Bool {
+        working[session.id] ?? session.isBusy
+    }
+
+    func busyStart(_ session: SessionInfo) -> Date? {
+        if let known = busySince[session.id] { return known }
+        return dateFromMillis(session.time?.busy)
+    }
+
+    func retryStatus(_ session: SessionInfo) -> LiveStatus? {
+        guard let status = statusDetail[session.id], status.type == "retry" else { return nil }
+        return status
+    }
+
+    private func updateWorking(id: String, busy: Bool, outcomeHint: String? = nil) {
+        let was = lastKnownBusy[id] ?? false
+        lastKnownBusy[id] = busy
+        if working[id] != busy {
+            working[id] = busy
+        }
+
+        if busy {
+            if busySince[id] == nil {
+                busySince[id] = Date()
+            }
+            return
+        }
+
+        guard was else { return }
+        statusDetail[id] = nil
+        let session = sessions.first(where: { $0.id == id })
+        let title = session?.displayTitle ?? "Session"
+        let elapsed = busySince[id].map { elapsedText(since: $0) } ?? ""
+        busySince[id] = nil
+        let outcome = pendingOutcome.removeValue(forKey: id) ?? outcomeHint
+
+        guard shouldNotify(sessionID: id) else { return }
+
+        let body: String
+        switch outcome {
+        case "failed":
+            body = elapsed.isEmpty ? "Run failed." : "Failed after \(elapsed)."
+        case "interrupted":
+            body = elapsed.isEmpty ? "Run stopped." : "Stopped after \(elapsed)."
+        default:
+            body = elapsed.isEmpty ? "Finished." : "Finished in \(elapsed)."
+        }
+        LocalNotify.post(title: title, body: body)
+    }
+
+    private func shouldNotify(sessionID: String) -> Bool {
+        guard notificationsEnabled else { return false }
+        return activeSessionID != sessionID || !appActive
+    }
+
+    func setNotifications(_ enabled: Bool) {
+        notificationsEnabled = enabled
+        UserDefaults.standard.set(enabled, forKey: Keys.notifications)
+        if enabled {
+            LocalNotify.requestAuthorization()
+        }
+    }
+
+    func scenePhaseChanged(_ phase: ScenePhase) {
+        appActive = phase == .active
+        if phase == .active {
+            Task { await refreshSessions() }
+            if eventTask == nil {
+                startStreams()
+            }
+        } else if phase == .background {
+            scheduleBackgroundRefresh()
+        }
+    }
+
+    // MARK: - Live stream
+
+    private func startStreams() {
+        eventTask?.cancel()
+        listTask?.cancel()
+        guard client != nil else { return }
+
+        eventTask = Task { [weak self] in
+            await self?.runEvents()
+        }
+        listTask = Task { [weak self] in
+            await self?.runList()
+        }
+    }
+
+    private func runEvents() async {
+        var backoff: UInt64 = 1
+
+        while !Task.isCancelled {
+            guard let client = client else { return }
+            do {
+                for try await event in client.events() {
+                    if Task.isCancelled { return }
+                    handle(event)
+                    if state != .online {
+                        state = .online
+                    }
+                    backoff = 1
+                }
+            } catch {
+                if Task.isCancelled { return }
+                state = .offline("Live link lost")
+            }
+
+            if Task.isCancelled { return }
+            try? await Task.sleep(nanoseconds: backoff * 1_000_000_000)
+            backoff = min(backoff * 2, 15)
+
+            if Task.isCancelled { return }
+            if let info = try? await client.info() {
+                serverInfo = info
+                state = .online
+            }
+        }
+    }
+
+    private func runList() async {
+        while !Task.isCancelled {
+            if appActive {
+                await refreshSessions()
+            }
+            try? await Task.sleep(nanoseconds: 8_000_000_000)
+        }
+    }
+
+    private func handle(_ event: ServerEvent) {
+        switch event.type {
+        case "server.connected":
+            state = .online
+
+        case "session.status":
+            guard let id = event.sessionID, let raw = event.data?["status"] else { return }
+            let type = raw["type"]?.stringValue ?? ""
+            statusDetail[id] = LiveStatus(
+                type: type,
+                attempt: raw["attempt"]?.intValue,
+                message: raw["message"]?.stringValue
+            )
+            let busy = type == "busy" || type == "retry"
+            if busy {
+                pendingOutcome[id] = nil
+                if busySince[id] == nil {
+                    busySince[id] = Date()
+                }
+            }
+            updateWorking(id: id, busy: busy)
+
+        case "session.execution.succeeded":
+            if let id = event.sessionID {
+                pendingOutcome[id] = "succeeded"
+                updateWorking(id: id, busy: false)
+            }
+
+        case "session.execution.failed":
+            if let id = event.sessionID {
+                pendingOutcome[id] = "failed"
+                updateWorking(id: id, busy: false)
+            }
+
+        case "session.execution.interrupted":
+            if let id = event.sessionID {
+                pendingOutcome[id] = "interrupted"
+                updateWorking(id: id, busy: false)
+            }
+
+        case "session.idle":
+            if let id = event.sessionID {
+                updateWorking(id: id, busy: false)
+            }
+
+        case "session.renamed":
+            guard let id = event.sessionID,
+                  let title = event.data?["title"]?.stringValue,
+                  let index = sessions.firstIndex(where: { $0.id == id }) else { return }
+            sessions[index].title = title
+
+        case "session.created", "session.deleted", "session.archived", "session.unarchived":
+            Task { await refreshSessions() }
+
+        case "permission.asked":
+            guard notificationsEnabled else { return }
+            let action = event.data?["action"]?.stringValue ?? "Action needed"
+            let resources = (event.data?["resources"]?.arrayValue ?? [])
+                .compactMap { $0.stringValue }
+                .prefix(2)
+                .joined(separator: ", ")
+            LocalNotify.post(
+                title: "Permission needed",
+                body: resources.isEmpty ? action : "\(action) · \(resources)"
+            )
+
+        default:
+            break
+        }
+    }
+
+    // MARK: - Background refresh
+
+    private func registerBackgroundTask() {
+        BGTaskScheduler.shared.register(
+            forTaskWithIdentifier: Self.backgroundTaskID,
+            using: nil
+        ) { task in
+            guard let refresh = task as? BGAppRefreshTask else {
+                task.setTaskCompleted(success: false)
+                return
+            }
+            Task { @MainActor in
+                await AppModel.shared.performBackgroundRefresh(refresh)
+            }
+        }
+    }
+
+    func scheduleBackgroundRefresh() {
+        guard isConfigured else { return }
+        let request = BGAppRefreshTaskRequest(identifier: Self.backgroundTaskID)
+        request.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
+        try? BGTaskScheduler.shared.submit(request)
+    }
+
+    private func performBackgroundRefresh(_ task: BGAppRefreshTask) async {
+        scheduleBackgroundRefresh()
+
+        let work = Task { await refreshSessions() }
+        let deadline = Task {
+            try? await Task.sleep(nanoseconds: 20_000_000_000)
+            work.cancel()
+        }
+        await work.value
+        deadline.cancel()
+        task.setTaskCompleted(success: true)
+    }
+
+    // MARK: - Helpers
+
+    private func friendly(_ error: Error) -> String {
+        if let api = error as? APIError {
+            return api.localizedDescription
+        }
+        return error.localizedDescription
+    }
+}

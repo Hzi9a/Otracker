@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>SDK</key>
+	<string>iPhoneOS15.6.sdk</string>
+	<key>TYPE</key>
+	<string>Applications</string>
+	<key>CMacro</key>
+	<string>stable</string>
+	<key>Macro</key>
+	<dict>
+		<key>stable</key>
+		<dict/>
+		<key>debug</key>
+		<dict/>
+	</dict>
+</dict>
+</plist>
