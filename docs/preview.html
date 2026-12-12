@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Otracker UI preview</title>
+<style>
+  :root {
+    --bg: #0C0C0C; --panel: #161616; --fill: #1A1A1A; --raised: #242424;
+    --line: #2E2E2E; --line-strong: #4B4B4B; --dim: #6A6A6A; --muted: #8F8F8F;
+    --body: #AEAEAE; --strong: #DBDBDB; --heading: #FAFAFA; --accent: #6B8FFF; --danger: #FF6B6B;
+    --mono: "SF Mono", "Menlo", "DejaVu Sans Mono", monospace;
+    --sans: -apple-system, "SF Pro Text", "Inter", "Helvetica Neue", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); }
+  body { font-family: var(--sans); color: var(--body); display: flex; gap: 54px; justify-content: center; align-items: flex-start; padding: 44px; }
+  .phone { width: 414px; height: 896px; border: 1px solid #242424; border-radius: 46px; padding: 9px; background: #050505; box-shadow: 0 30px 80px rgba(0,0,0,.55); flex: none; position: relative; overflow: hidden; }
+  .screen { width: 100%; height: 100%; border-radius: 38px; background: var(--bg); overflow: hidden; display: flex; flex-direction: column; position: relative; }
+  .statusbar { height: 44px; padding: 14px 26px 0; display: flex; justify-content: space-between; align-items: flex-start; font: 600 13px/1 var(--sans); color: var(--heading); flex: none; }
+  .statusbar span:last-child { font-family: var(--mono); font-weight: 400; font-size: 11px; opacity: .9; }
+  .hairline { height: 1px; background: var(--line); flex: none; }
+  .eyebrow { font-family: var(--mono); font-size: 9px; font-weight: 500; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+  .mono { font-family: var(--mono); }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: none; }
+  .dot.dim { background: var(--dim); }
+  .pulse { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(107,143,255,.5); display: grid; place-items: center; flex: none; }
+  .pulse i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); display: block; }
+  .head { display: flex; align-items: center; gap: 11px; padding: 8px 14px 9px; }
+  .head .title { font: 500 15px/1 var(--mono); letter-spacing: 2.2px; color: var(--heading); }
+  .head .sub { font: 8px/1 var(--mono); letter-spacing: 1.5px; color: var(--dim); margin-top: 4px; text-transform: uppercase; }
+  .headicons { margin-left: auto; display: flex; gap: 2px; }
+  .headicons div { width: 30px; height: 30px; display: grid; place-items: center; font-size: 15px; color: var(--body); }
+  .rail { height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 18px; }
+  .rail .right { margin-left: auto; color: var(--accent); }
+  .hero { padding: 42px 22px 0; }
+  .hero h1 { font: 24px/1.2 var(--mono); color: var(--heading); margin: 8px 0 0; letter-spacing: -0.3px; }
+  .hero p { font-size: 15px; line-height: 1.5; color: var(--body); margin: 10px 0 0; }
+  .spacer { flex: 1; }
+
+  .composer { padding: 8px 12px; flex: none; }
+  .attachrow { display: flex; gap: 10px; padding: 0 4px 8px; }
+  .thumb { width: 52px; height: 52px; border: 1px solid var(--line); background: var(--panel); position: relative; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; opacity: .85; }
+  .thumb .x { position: absolute; top: -5px; right: -5px; width: 15px; height: 15px; background: var(--heading); color: var(--bg); font: 700 8px/15px var(--sans); text-align: center; }
+  .thumb.file { display: grid; place-items: center; font: 8px/1.2 var(--mono); color: var(--muted); text-align: center; padding: 4px; }
+  .editorrow { display: flex; gap: 8px; align-items: flex-end; }
+  .paper { width: 38px; height: 38px; border: 1px solid var(--line); display: grid; place-items: center; color: var(--body); font-size: 15px; flex: none; }
+  .editor { flex: 1; height: 86px; background: var(--panel); border: 1px solid var(--line); padding: 12px; font: 10px/1 var(--mono); letter-spacing: 1.1px; color: var(--dim); }
+  .chiprow { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+  .chip { height: 28px; border: 1px solid var(--line); display: flex; align-items: center; gap: 5px; padding: 0 8px; max-width: 172px; overflow: hidden; }
+  .chip b { font: 500 7px/1 var(--mono); letter-spacing: .8px; color: var(--dim); font-weight: 500; }
+  .chip span { font: 500 9px/1 var(--mono); letter-spacing: .3px; color: var(--body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chip i { font-style: normal; font-size: 7px; color: var(--dim); }
+  .send { width: 44px; height: 44px; background: var(--heading); color: var(--bg); display: grid; place-items: center; font-size: 18px; margin-left: auto; flex: none; }
+
+  .chathead { display: flex; align-items: center; gap: 6px; padding: 5px 6px; }
+  .chathead .icon { width: 36px; height: 36px; display: grid; place-items: center; color: var(--body); font-size: 17px; }
+  .chathead .titles { flex: 1; min-width: 0; }
+  .chathead .title { font: 500 14px/1.2 var(--mono); color: var(--heading); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chathead .subtitle { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+  .chathead .subtitle .dir { font: 9px/1 var(--mono); color: var(--dim); }
+  .chathead .actions { display: flex; }
+  .transcript { flex: 1; overflow: hidden; padding: 6px 16px 0; }
+  .userrow { display: flex; justify-content: flex-end; padding: 8px 0; }
+  .userbubble { background: var(--raised); padding: 12px; max-width: 84%; }
+  .userbubble .text { font-size: 15px; line-height: 1.45; color: var(--heading); margin-top: 6px; }
+  .assistant { padding: 10px 0 4px; }
+  .metahead { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; }
+  .metahead .m { font: 9px/1 var(--mono); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px; }
+  .metahead .time { margin-left: auto; font: 9px/1 var(--mono); color: var(--dim); }
+  .mdh { font: 500 16px/1.3 var(--mono); color: var(--heading); margin: 4px 0 8px; }
+  .mdp { font-size: 15px; line-height: 1.5; color: var(--body); margin: 0 0 10px; }
+  .mdp b { color: var(--strong); font-weight: 600; }
+  .mdlist { margin: 0 0 10px; padding: 0; list-style: none; }
+  .mdlist li { display: flex; gap: 8px; font-size: 14px; line-height: 1.45; color: var(--body); margin-bottom: 4px; }
+  .mdlist li::before { content: "•"; color: var(--dim); font-family: var(--mono); font-size: 11px; }
+  .codeblock { border: 1px solid var(--line); background: var(--panel); margin: 0 0 10px; }
+  .codehead { display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: var(--raised); }
+  .codehead .copy { margin-left: auto; font: 500 8px/1 var(--mono); letter-spacing: .8px; color: var(--muted); }
+  .codeline { font: 11px/1.55 var(--mono); color: var(--strong); padding: 2px 10px; white-space: pre; }
+  .codeblock .pad { padding: 8px 0; overflow: hidden; }
+  .tool { display: flex; gap: 8px; padding: 5px 0; }
+  .tool .bar { width: 2px; background: var(--line-strong); }
+  .tool.running .bar { background: var(--accent); }
+  .tool .name { font: 500 10px/1 var(--mono); letter-spacing: 1px; color: var(--strong); }
+  .tool .state { font: 8px/1 var(--mono); letter-spacing: .8px; color: var(--line-strong); margin-left: 8px; }
+  .tool.running .state { color: var(--accent); }
+  .tool .sum { font: 10px/1.4 var(--mono); color: var(--muted); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .workingstrip { height: 38px; background: var(--panel); display: flex; align-items: center; gap: 8px; padding: 0 16px; flex: none; }
+  .elapsed { font: 500 11px/1 var(--mono); letter-spacing: .8px; color: var(--accent); }
+  .stopbtn { margin-left: auto; height: 26px; padding: 0 10px; display: grid; place-items: center; border: 1px solid var(--line-strong); color: var(--danger); font: 500 10px/1 var(--mono); letter-spacing: 1.1px; }
+
+  .dimlayer { position: absolute; inset: 0; background: rgba(0,0,0,.62); z-index: 2; }
+  .drawer { position: absolute; top: 0; bottom: 0; left: 0; width: 330px; background: var(--panel); border-right: 1px solid var(--line); z-index: 3; display: flex; flex-direction: column; }
+  .drawer .dhead { display: flex; align-items: center; gap: 10px; padding: 52px 14px 10px; }
+  .drawer .dhead .title { font: 500 14px/1 var(--mono); letter-spacing: 2px; color: var(--heading); }
+  .drawer .close { margin-left: auto; color: var(--muted); font-size: 15px; }
+  .newchat { margin: 12px 14px 0; height: 40px; border: 1px solid var(--line-strong); display: flex; align-items: center; gap: 8px; padding: 0 12px; font: 500 11px/1 var(--mono); letter-spacing: 1.2px; color: var(--heading); }
+  .search { margin: 10px 14px 12px; height: 34px; background: var(--bg); border: 1px solid var(--line); display: flex; align-items: center; gap: 7px; padding: 0 9px; color: var(--dim); font: 11px/1 var(--mono); }
+  .section { padding: 10px 16px; font: 500 9px/1 var(--mono); letter-spacing: 1.4px; color: var(--dim); text-transform: uppercase; background: var(--panel); }
+  .srow { display: flex; border-bottom: 1px solid var(--line); background: var(--panel); }
+  .srow .bar { width: 2px; background: transparent; }
+  .srow.active .bar, .srow.working .bar { background: var(--accent); }
+  .srow.active { background: var(--raised); }
+  .srow .body { flex: 1; padding: 10px 12px 10px 12px; min-width: 0; }
+  .srow .t { display: flex; align-items: baseline; gap: 6px; }
+  .srow .name { font: 500 12px/1.25 var(--mono); color: var(--heading); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .srow .age { margin-left: auto; font: 8px/1 var(--mono); color: var(--dim); flex: none; }
+  .srow .meta { display: flex; align-items: center; gap: 6px; margin-top: 5px; }
+  .srow .folder { font: 9px/1 var(--mono); color: var(--dim); }
+  .dfoot { margin-top: auto; border-top: 1px solid var(--line); padding: 10px 16px 20px; }
+  .dfoot .railine { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .dfoot .settings { display: flex; align-items: center; gap: 7px; font: 500 10px/1 var(--mono); letter-spacing: 1px; color: var(--body); }
+  .dfoot .ver { margin-left: auto; font: 8px/1 var(--mono); color: var(--dim); }
+  .homebar { height: 22px; display: grid; place-items: center; flex: none; }
+  .homebar i { width: 134px; height: 5px; border-radius: 3px; background: #3a3a3a; display: block; }
+</style>
+</head>
+<body>
+  <!-- Home -->
+  <div class="phone"><div class="screen">
+    <div class="statusbar"><span>9:41</span><span>5G · 84%</span></div>
+    <div class="head">
+      <div class="icon" style="width:30px;text-align:center;color:var(--body);font-size:16px">☰</div>
+      <div class="mark" data-size="24"></div>
+      <div><div class="title">OTRACKER</div><div class="sub">New chat</div></div>
+      <div class="headicons"><div>⚙</div></div>
+    </div>
+    <div class="hairline"></div>
+    <div class="rail"><span class="dot"></span><span class="eyebrow" style="color:var(--accent)">Linked</span><span class="mono" style="font-size:9px;color:var(--dim)">· v2.5.1</span><span class="eyebrow right">2 running</span></div>
+    <div class="hairline"></div>
+    <div class="hero">
+      <div class="mark" data-size="84"></div>
+      <div class="eyebrow" style="margin-top:26px">New chat</div>
+      <h1>What are we building?</h1>
+      <p>Send a prompt to the agent on your computer. Attach a screenshot or a file when it helps.</p>
+    </div>
+    <div class="spacer"></div>
+    <div class="composer">
+      <div class="attachrow">
+        <div class="thumb"><div style="width:100%;height:100%;background:linear-gradient(135deg,#2b3550,#15181f 60%,#0f1115)"></div><div class="x">×</div></div>
+        <div class="thumb file">api<br>notes.md<div class="x">×</div></div>
+      </div>
+      <div class="editorrow">
+        <div class="paper">📎</div>
+        <div class="editor">WRITE A PROMPT</div>
+        <div class="send">↑</div>
+      </div>
+      <div class="chiprow">
+        <div class="chip"><b>MODEL</b><span>DeepSeek V4.1 Flash</span><i>⌄</i></div>
+        <div class="chip"><b>PROJECT</b><span>otracker</span><i>⌄</i></div>
+      </div>
+    </div>
+    <div class="homebar"><i></i></div>
+  </div></div>
+
+  <!-- Chat -->
+  <div class="phone"><div class="screen">
+    <div class="statusbar"><span>9:41</span><span>5G · 84%</span></div>
+    <div class="chathead">
+      <div class="icon">☰</div>
+      <div class="titles">
+        <div class="title">Retry button for settings</div>
+        <div class="subtitle"><span class="dot" style="width:5px;height:5px"></span><span class="eyebrow" style="font-size:8px;color:var(--accent)">Working</span><span class="mono" style="font-size:8px;color:var(--dim)">·</span><span class="dir">otracker</span></div>
+      </div>
+      <div class="actions"><div class="icon">▤</div><div class="icon">◍</div></div>
+    </div>
+    <div class="hairline"></div>
+    <div class="transcript">
+      <div class="userrow"><div class="userbubble"><div class="eyebrow" style="color:var(--dim)">You · 09:37</div><div class="text">Add the retry button to settings and run the tests.</div></div></div>
+      <div class="assistant">
+        <div class="metahead"><span class="eyebrow">Build</span><span class="m">deepseek-v4.1-flash</span><span class="time">09:37</span></div>
+        <div class="mdh">Retry button</div>
+        <p class="mdp">Added a <b>retry action</b> to the settings screen. The button disables itself while a request is in flight.</p>
+        <ul class="mdlist">
+          <li>Reused the existing request state.</li>
+          <li>Added a test for the disabled state.</li>
+        </ul>
+        <div class="codeblock">
+          <div class="codehead"><span class="eyebrow" style="font-size:8px;color:var(--dim)">TSX</span><span class="copy">COPY</span></div>
+          <div class="pad">
+            <div class="codeline">&lt;Button disabled={loading} onClick={retry}&gt;</div>
+            <div class="codeline">  Retry</div>
+            <div class="codeline">&lt;/Button&gt;</div>
+          </div>
+        </div>
+        <div class="tool"><div class="bar"></div><div style="flex:1;min-width:0"><div><span class="name">READ</span><span class="state">COMPLETED</span></div><div class="sum">src/settings/RetryButton.tsx</div></div></div>
+        <div class="tool running"><div class="bar"></div><div style="flex:1;min-width:0"><div><span class="name">SHELL</span><span class="state">RUNNING</span></div><div class="sum">pnpm test --filter settings</div></div></div>
+      </div>
+    </div>
+    <div class="hairline"></div>
+    <div class="workingstrip"><span class="pulse"><i></i></span><span class="eyebrow" style="color:var(--accent)">Working</span><span class="elapsed">01:42</span><span class="stopbtn">STOP</span></div>
+    <div class="composer">
+      <div class="editorrow"><div class="paper">📎</div><div class="editor" style="height:72px">WRITE A PROMPT</div><div class="send">↑</div></div>
+      <div class="chiprow"><div class="chip"><b>MODEL</b><span>DeepSeek V4.1 Flash</span><i>⌄</i></div></div>
+    </div>
+    <div class="homebar"><i></i></div>
+  </div></div>
+
+  <!-- Sidebar -->
+  <div class="phone"><div class="screen">
+    <div class="statusbar"><span>9:41</span><span>5G · 84%</span></div>
+    <div class="hero" style="opacity:.25;padding-top:96px"><div class="mark" data-size="84"></div><div class="eyebrow" style="margin-top:26px">New chat</div><h1>What are we building?</h1><p>Send a prompt to the agent on your computer.</p></div>
+    <div class="dimlayer"></div>
+    <div class="drawer">
+      <div class="dhead"><div class="mark" data-size="24"></div><div class="title">OTRACKER</div><div class="close">×</div></div>
+      <div class="hairline"></div>
+      <div class="newchat">＋ NEW CHAT</div>
+      <div class="search">⌕ &nbsp;Search sessions</div>
+      <div class="hairline"></div>
+      <div class="section">Today</div>
+      <div class="srow active"><div class="bar"></div><div class="body"><div class="t"><div class="name">Retry button for settings</div><div class="age">12S</div></div><div class="meta"><span class="pulse" style="width:11px;height:11px"><i style="width:4px;height:4px"></i></span><span class="eyebrow" style="font-size:8px;color:var(--accent)">Working</span><span class="folder">otracker</span></div></div></div>
+      <div class="srow working"><div class="bar"></div><div class="body"><div class="t"><div class="name">Fix window resize race</div><div class="age">8M</div></div><div class="meta"><span class="pulse" style="width:11px;height:11px"><i style="width:4px;height:4px"></i></span><span class="eyebrow" style="font-size:8px;color:var(--accent)">Working</span><span class="folder">sway-config</span></div></div></div>
+      <div class="section">Yesterday</div>
+      <div class="srow"><div class="bar"></div><div class="body"><div class="t"><div class="name">Add retry to upload queue</div><div class="age">41M</div></div><div class="meta"><span class="dot dim" style="width:5px;height:5px"></span><span class="eyebrow" style="font-size:8px">Succeeded</span><span class="folder">api-server</span></div></div></div>
+      <div class="srow"><div class="bar"></div><div class="body"><div class="t"><div class="name">Document the plugin API</div><div class="age">2H</div></div><div class="meta"><span class="dot dim" style="width:5px;height:5px"></span><span class="eyebrow" style="font-size:8px;color:var(--danger)">Failed</span><span class="folder">docs</span></div></div></div>
+      <div class="dfoot">
+        <div class="railine"><span class="dot"></span><span class="eyebrow" style="font-size:8px;color:var(--accent)">Linked</span></div>
+        <div class="settings"><span>⚙</span><span>SETTINGS</span><span class="ver">v1.1.0</span></div>
+      </div>
+    </div>
+    <div class="homebar"><i></i></div>
+  </div></div>
+
+<script>
+  const pattern = [
+    "............",
+    "...######...",
+    "..##....##..",
+    ".##......##.",
+    ".##......##.",
+    ".##..oo..##.",
+    ".##..oo..##.",
+    ".##......##.",
+    ".##......##.",
+    "..##....##..",
+    "...######...",
+    "............",
+  ];
+  function mark(size) {
+    const n = 12, cell = size / n, dot = cell * 0.62, r = dot / 2;
+    let svg = `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg">`;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const c = pattern[y][x];
+      if (c === ".") continue;
+      const cx = cell * x + cell / 2, cy = cell * y + cell / 2;
+      svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${c === 'o' ? '#6B8FFF' : '#FAFAFA'}"/>`;
+    }
+    return svg + "</svg>";
+  }
+  document.querySelectorAll(".mark").forEach(el => {
+    el.innerHTML = mark(Number(el.dataset.size || 26));
+    el.style.display = "block";
+    el.style.lineHeight = "0";
+  });
+</script>
+</body>
+</html>

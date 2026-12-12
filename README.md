@@ -1,0 +1,141 @@
+# Otracker
+
+<p align="center">
+  <img src="docs/icon.png" width="120" alt="Otracker icon">
+</p>
+
+A native iPhone client for [OpenCode](https://opencode.ai), the open source
+coding agent. Send prompts to the agent running on your computer, watch long
+runs from anywhere, and read the diff it produced.
+
+Built for jailbroken iOS 15 and later, including the iPhone 8 Plus. Open the
+app, point it at your own `opencode serve` instance, and go.
+
+[![Works with OpenCode](https://opencode.ai/brand/badges/opencode-works-with-a-dark-20.svg)](https://opencode.ai)
+
+<p align="center">
+  <img src="docs/ui-preview.png" alt="Otracker UI preview: session list, live transcript, and setup">
+</p>
+<p align="center"><sub>UI preview. The shipped app follows this layout and palette.</sub></p>
+
+- ChatGPT-style home with a prompt and an attachment button
+- Sessions in a searchable slide-out sidebar
+- Model picker for new chats and existing sessions
+- Send prompts, attach photos or files, stop a running agent
+- Transcript with rendered Markdown, syntax blocks, and tool activity
+- Diff preview of every changed file
+- Live UI preview of a web dev server, with a shareable snapshot
+- Local notifications when a run finishes or asks for permission
+- Password or pairing-code login, stored in the iOS keychain
+- No account, no telemetry, no third-party server
+
+Otracker is an independent client. It is not affiliated with Anomaly.
+OpenCode is a trademark of Anomaly.
+
+## Requirements
+
+- A jailbroken iPhone or iPad on iOS 15.0 or later, plus any unsigned-app
+  loader (TrollStore, Sileo, Filza, or a sideload tool).
+- OpenCode v2 on a computer: `npm install -g @opencode/cli`, or the v2
+  installer from <https://opencode.ai>.
+- Phone and computer on the same network, or both on a private Tailscale
+  network to work from anywhere.
+
+## Run the server
+
+```sh
+# Bind to all interfaces so the phone can reach it.
+OPENCODE_SERVER_PASSWORD='choose-a-strong-password' \
+  opencode serve --hostname 0.0.0.0 --port 4096
+```
+
+The server prints its password on start. The app accepts that password, or a
+short-lived pairing code created from the server, for example:
+
+```sh
+curl -u opencode:'choose-a-strong-password' -X POST http://localhost:4096/api/pair
+# {"code":"…","expires_in":300}
+```
+
+To reach the server from outside your home network, install Tailscale on both
+devices and use the computer's `100.x.y.z` address in Otracker. Do not expose
+`opencode serve` directly to the public internet.
+
+## Install
+
+Grab the latest release and pick one of these:
+
+1. **TrollStore** — download `Otracker.ipa`, open it in TrollStore, install.
+2. **Sideload** — install the IPA with Sideloadly or AltStore. Free Apple IDs
+   must re-sign every 7 days.
+3. **Rootless jailbreak (Sileo / Filza)** — download
+   `Otracker-rootless.deb` and install it. Roothide bootstraps use
+   `Otracker-roothide.deb`. The app appears on the home screen after
+   `uicache`.
+4. **Build on the device** — FridaCodeManager and Nyxian can import
+   `Otracker-fcm.zip`. See [docs/devices.md](docs/devices.md).
+5. **Build from source** — see below.
+
+The IPA is unsigned. It contains no provisioning profile and no developer
+identity.
+
+## Build
+
+```sh
+brew install xcodegen
+xcodegen generate
+xcodebuild -project Otracker.xcodeproj -scheme Otracker \
+  -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+  CODE_SIGNING_ALLOWED=NO build
+```
+
+Minimum deployment target is iOS 15.0, which covers iPhone 8 Plus and every
+arm64 device that can run a modern jailbreak.
+
+## Notifications and startup
+
+While the app is open it receives OpenCode's server-sent event stream, so
+status changes are instant and a finished run produces a local notification.
+iOS suspends third-party apps in the background, so those alerts are best
+effort once the app is closed.
+
+For guaranteed lock-screen alerts, install the notification bridge on the
+computer:
+
+```sh
+./scripts/setup-ntfy.sh
+```
+
+The script asks for the server URL and password, creates a private ntfy topic,
+installs a **systemd user service**, enables it at login, and starts it. The
+service reconnects forever and also starts automatically at boot when lingering
+is enabled (`loginctl enable-linger "$USER"`). Open the topic it prints in the
+free ntfy app to receive alerts.
+
+Keep the topic private: anyone who knows it can read the notifications. The
+bridge talks to your OpenCode server and to the ntfy endpoint you choose;
+Otracker itself never contacts a third party.
+
+## Security
+
+- The server password (or pairing token) is stored in the iOS keychain and
+  sent only to the server you configured, using HTTP Basic auth.
+- Traffic is plain HTTP by design, because a self-hosted server on a LAN
+  usually has no certificate. Use Tailscale, WireGuard, or an SSH tunnel. The
+  app allows HTTP so it can talk to those private addresses.
+- The app has no analytics, crash reporting, or networking beyond the server
+  address you enter.
+- There is no default server, account, or personal data in the source.
+
+## Limitations
+
+- Permissions can be watched but not approved from the phone yet.
+- Reasonings are hidden. Tool calls show a one-line summary.
+- The UI preview loads a web app. A native app still needs a screenshot from
+  the agent or the computer.
+- APNs is not included. A real push certificate needs an Apple Developer
+  account, so completion alerts rely on local notifications or the ntfy bridge.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

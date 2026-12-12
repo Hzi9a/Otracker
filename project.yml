@@ -1,0 +1,71 @@
+name: Otracker
+options:
+  deploymentTarget:
+    iOS: "15.0"
+  xcodeVersion: "16.4"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    SUPPORTS_MACCATALYST: NO
+targets:
+  Otracker:
+    type: application
+    platform: iOS
+    sources:
+      - path: Otracker
+        excludes:
+          - Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.otracker.ios
+        PRODUCT_NAME: Otracker
+        INFOPLIST_FILE: Otracker/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        MARKETING_VERSION: "1.1.0"
+        CURRENT_PROJECT_VERSION: "2"
+        ENABLE_BITCODE: NO
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        SWIFT_STRICT_CONCURRENCY: minimal
+  OtrackerUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: OtrackerUITests
+    dependencies:
+      - target: Otracker
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.otracker.ios.uitests
+        TEST_TARGET_NAME: Otracker
+        GENERATE_INFOPLIST_FILE: YES
+  OtrackerTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: OtrackerTests
+    dependencies:
+      - target: Otracker
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.otracker.ios.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Otracker.app/Otracker"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+schemes:
+  Otracker:
+    build:
+      targets:
+        Otracker: all
+        OtrackerUITests: [test]
+        OtrackerTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - OtrackerUITests
+        - OtrackerTests

@@ -1,0 +1,11 @@
+.DS_Store
+build/
+dist/
+DerivedData/
+*.xcodeproj
+*.xcworkspace
+!*.xcodeproj/project.pbxproj
+node_modules/
+
+.playwright-mcp/
+__pycache__/
