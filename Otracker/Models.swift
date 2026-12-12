@@ -302,6 +302,19 @@ struct ServerEvent: Decodable {
     }
 }
 
+struct PermissionRequest: Decodable, Identifiable {
+    let id: String
+    let sessionID: String
+    let action: String
+    let resources: [String]
+    let save: [String]?
+    let message: String?
+}
+
+struct PermissionList: Decodable {
+    let data: [PermissionRequest]
+}
+
 struct LiveStatus: Equatable {
     let type: String
     let attempt: Int?

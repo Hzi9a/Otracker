@@ -13,6 +13,8 @@ final class SessionViewModel: ObservableObject {
     @Published var initialLoading = true
     @Published var error: String?
     @Published var olderCursor: String?
+    @Published var permissions: [PermissionRequest] = []
+    @Published var replyingPermissions: Set<String> = []
 
     private let app: AppModel
     private let session: SessionInfo
@@ -49,6 +51,9 @@ final class SessionViewModel: ObservableObject {
             let page = try await client.messages(sessionID: sessionID, limit: 60)
             merge(page.data)
             olderCursor = page.cursor?.next
+            if let list = try? await client.permissions(sessionID: sessionID) {
+                permissions = list
+            }
             initialLoading = false
             error = nil
         } catch let thrown {
@@ -99,6 +104,25 @@ final class SessionViewModel: ObservableObject {
         guard let client = app.client else { return }
         do {
             try await client.interrupt(sessionID: sessionID)
+            await refresh()
+            await app.refreshSessions()
+        } catch let thrown {
+            error = friendly(thrown)
+        }
+    }
+
+    func reply(to permission: PermissionRequest, decision: String) async {
+        guard !replyingPermissions.contains(permission.id), let client = app.client else { return }
+        replyingPermissions.insert(permission.id)
+        defer { replyingPermissions.remove(permission.id) }
+
+        do {
+            try await client.replyPermission(
+                sessionID: sessionID,
+                requestID: permission.id,
+                decision: decision
+            )
+            permissions.removeAll { $0.id == permission.id }
             await refresh()
             await app.refreshSessions()
         } catch let thrown {
@@ -173,6 +197,10 @@ struct SessionView: View {
 
             transcript
 
+            if !vm.permissions.isEmpty {
+                permissionStack
+            }
+
             if let error = vm.error {
                 errorStrip(error)
             }
@@ -201,6 +229,9 @@ struct SessionView: View {
             if app.activeSessionID == session.id {
                 app.activeSessionID = nil
             }
+        }
+        .onChange(of: app.permissionPings[session.id] ?? 0) { _ in
+            Task { await vm.refresh() }
         }
         .task {
             await vm.run()
@@ -364,6 +395,79 @@ struct SessionView: View {
         }
         .buttonStyle(PlainButtonStyle())
         .disabled(vm.loadingOlder)
+    }
+
+    // MARK: - Permissions
+
+    private var permissionStack: some View {
+        VStack(spacing: 6) {
+            ForEach(vm.permissions) { permission in
+                permissionCard(permission)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Ink.panel)
+    }
+
+    private func permissionCard(_ permission: PermissionRequest) -> some View {
+        let busy = vm.replyingPermissions.contains(permission.id)
+
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Eyebrow(text: "Permission needed", color: Ink.accent)
+                Spacer()
+                if busy {
+                    ProgressView()
+                        .progressViewStyle(CircularProgressViewStyle(tint: Ink.accent))
+                        .scaleEffect(0.7)
+                }
+            }
+
+            Text(permission.action)
+                .font(Mono.font(11, weight: .medium))
+                .foregroundColor(Ink.heading)
+                .lineLimit(2)
+
+            if !permission.resources.isEmpty {
+                Text(permission.resources.joined(separator: " · "))
+                    .font(Mono.font(9))
+                    .foregroundColor(Ink.muted)
+                    .lineLimit(3)
+            }
+
+            if let message = permission.message, !message.isEmpty {
+                Text(message)
+                    .font(Sans.font(12))
+                    .foregroundColor(Ink.body)
+                    .lineSpacing(2)
+                    .lineLimit(3)
+            }
+
+            HStack(spacing: 6) {
+                Button("ALLOW ONCE") {
+                    Task { await vm.reply(to: permission, decision: "once") }
+                }
+                .buttonStyle(SmallButtonStyle(tint: Ink.heading))
+
+                Button("ALWAYS") {
+                    Task { await vm.reply(to: permission, decision: "always") }
+                }
+                .buttonStyle(SmallButtonStyle(tint: Ink.accent))
+
+                Button("REJECT") {
+                    Task { await vm.reply(to: permission, decision: "reject") }
+                }
+                .buttonStyle(SmallButtonStyle(tint: Ink.danger))
+
+                Spacer(minLength: 0)
+            }
+            .disabled(busy)
+            .opacity(busy ? 0.5 : 1)
+        }
+        .padding(10)
+        .background(Ink.bg)
+        .overlay(Rectangle().stroke(Ink.accent.opacity(0.55), lineWidth: 1))
     }
 
     // MARK: - Footer

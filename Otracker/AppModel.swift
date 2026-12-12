@@ -45,6 +45,7 @@ final class AppModel: ObservableObject {
     @Published var lastError: String?
     @Published var notificationsEnabled: Bool
     @Published var activeSessionID: String?
+    @Published var permissionPings: [String: Int] = [:]
     @Published var models: [ModelInfo] = []
     @Published var preferredModel: ModelChoice?
     @Published var defaultModel: ModelChoice?
@@ -181,6 +182,7 @@ final class AppModel: ObservableObject {
         serverInfo = nil
         lastError = nil
         state = .offline("Not connected")
+        LiveActivityBridge.endAll()
     }
 
     private func bootstrap() async {
@@ -237,6 +239,7 @@ final class AppModel: ObservableObject {
             }
             updateWorking(id: session.id, busy: busy, outcomeHint: session.outcome)
         }
+        syncLiveActivities()
     }
 
     func isWorking(_ session: SessionInfo) -> Bool {
@@ -528,6 +531,9 @@ final class AppModel: ObservableObject {
             Task { await refreshSessions() }
 
         case "permission.asked":
+            if let id = event.sessionID {
+                permissionPings[id, default: 0] += 1
+            }
             guard notificationsEnabled else { return }
             let action = event.data?["action"]?.stringValue ?? "Action needed"
             let resources = (event.data?["resources"]?.arrayValue ?? [])
@@ -542,6 +548,22 @@ final class AppModel: ObservableObject {
         default:
             break
         }
+        syncLiveActivities()
+    }
+
+    private func syncLiveActivities() {
+        var starts: [String: Date] = [:]
+        for session in sessions where working[session.id] == true {
+            if let started = busyStart(session) {
+                starts[session.id] = started
+            }
+        }
+        LiveActivityBridge.sync(
+            sessions: sessions,
+            working: working,
+            statuses: statusDetail,
+            starts: starts
+        )
     }
 
     // MARK: - Background refresh

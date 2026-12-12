@@ -1,14 +1,16 @@
-# Otracker 1.2.1
+# Otracker 1.3.0
 
-Dictation now appends when you finish speaking instead of rewriting the prompt
-while you talk. The timer, microphone, and dot-matrix clip from 1.2.0 are
-unchanged.
+Permission questions now appear inside the session with Allow once, Always,
+and Reject, and running sessions appear on the Lock Screen as a Live Activity
+with a live timer.
 
 ## What it does
 
 - Starts on a new chat with a prompt and an attachment button.
 - Keeps sessions in a searchable slide-out sidebar.
 - Picks a model for a new chat, or switches the model of an existing session.
+- Shows pending permission questions and lets you approve or reject them.
+- Shows running sessions on the Lock Screen with a Live Activity.
 - Sends photos and files as inline attachments.
 - Dictates prompts with the microphone; the finished sentence is appended to
   what you already typed.

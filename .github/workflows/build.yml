@@ -55,6 +55,9 @@ jobs:
       - name: Sign app bundle
         run: |
           APP="build/Build/Products/Release-iphoneos/Otracker.app"
+          if [ -d "$APP/PlugIns" ]; then
+            find "$APP/PlugIns" -name '*.appex' -type d -exec codesign --force --sign - {} \;
+          fi
           codesign --force --sign - \
             --entitlements packaging/entitlements.plist \
             "$APP"

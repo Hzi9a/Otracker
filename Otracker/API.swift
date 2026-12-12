@@ -279,6 +279,23 @@ struct APIClient {
         )
     }
 
+    func permissions(sessionID: String) async throws -> [PermissionRequest] {
+        let list: PermissionList = try await send(
+            request("/api/session/\(escape(sessionID))/permission")
+        )
+        return list.data
+    }
+
+    func replyPermission(sessionID: String, requestID: String, decision: String) async throws {
+        try await sendNoContent(
+            request(
+                "/api/session/\(escape(sessionID))/permission/\(escape(requestID))/reply",
+                method: "POST",
+                json: ["decision": decision]
+            )
+        )
+    }
+
     func diff(sessionID: String) async throws -> [FileDiff] {
         let envelope: Envelope<[FileDiff]> = try await send(
             request("/api/session/\(escape(sessionID))/diff")
