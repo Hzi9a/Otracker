@@ -397,6 +397,10 @@ struct SessionView: View {
             PulseDot()
             Eyebrow(text: "Working", color: Ink.accent)
             if let started = app.busyStart(current) {
+                Text("·")
+                    .font(Mono.font(9))
+                    .foregroundColor(Ink.dim)
+                Eyebrow(text: "Elapsed", color: Ink.dim, size: 8)
                 ElapsedText(since: started)
             }
             Spacer()

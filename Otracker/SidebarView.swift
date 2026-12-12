@@ -15,7 +15,7 @@ struct SidebarView: View {
     }
 
     private var version: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.1.0"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.2.0"
     }
 
     private var filtered: [SessionInfo] {
@@ -195,6 +195,9 @@ struct SidebarView: View {
                         if working {
                             PulseDot()
                             Eyebrow(text: "Working", color: Ink.accent, size: 8)
+                            if let started = app.busyStart(session) {
+                                ElapsedText(since: started)
+                            }
                         } else {
                             Eyebrow(
                                 text: session.outcome ?? "Idle",

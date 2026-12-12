@@ -144,13 +144,38 @@ struct ElapsedText: View {
     var color: Color = Ink.accent
 
     var body: some View {
-        TimelineView(.periodic(from: Date(), by: 1)) { context in
-            Text(elapsedText(since: since, now: context.date))
-                .font(Mono.font(11, weight: .medium))
-                .tracking(1.0)
-                .foregroundColor(color)
-                .monospacedDigit()
+        Text(since, style: .timer)
+            .font(Mono.font(12, weight: .medium))
+            .monospacedDigit()
+            .foregroundColor(color)
+    }
+}
+
+/// A paperclip made of dots, masked out of the SF Symbol shape.
+struct DotPaperclip: View {
+    var size: CGFloat = 22
+    var color: Color = Ink.body
+
+    var body: some View {
+        Canvas { context, canvasSize in
+            let spacing: CGFloat = 2.5
+            let dot: CGFloat = 1.15
+            var x = spacing / 2
+            while x < canvasSize.width {
+                var y = spacing / 2
+                while y < canvasSize.height {
+                    let rect = CGRect(x: x - dot / 2, y: y - dot / 2, width: dot, height: dot)
+                    context.fill(Path(ellipseIn: rect), with: .color(color))
+                    y += spacing
+                }
+                x += spacing
+            }
         }
+        .frame(width: size, height: size)
+        .mask(
+            Image(systemName: "paperclip")
+                .font(.system(size: size, weight: .semibold))
+        )
     }
 }
 

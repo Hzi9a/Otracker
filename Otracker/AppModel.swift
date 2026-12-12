@@ -244,8 +244,14 @@ final class AppModel: ObservableObject {
     }
 
     func busyStart(_ session: SessionInfo) -> Date? {
-        if let known = busySince[session.id] { return known }
-        return dateFromMillis(session.time?.busy)
+        let serverStart = dateFromMillis(session.time?.busy)
+        if let localStart = busySince[session.id] {
+            if let serverStart = serverStart {
+                return min(localStart, serverStart)
+            }
+            return localStart
+        }
+        return serverStart
     }
 
     func retryStatus(_ session: SessionInfo) -> LiveStatus? {
@@ -271,7 +277,10 @@ final class AppModel: ObservableObject {
         statusDetail[id] = nil
         let session = sessions.first(where: { $0.id == id })
         let title = session?.displayTitle ?? "Session"
-        let elapsed = busySince[id].map { elapsedText(since: $0) } ?? ""
+        let earliest = [busySince[id], dateFromMillis(session?.time?.busy)]
+            .compactMap { $0 }
+            .min()
+        let elapsed = earliest.map { elapsedText(since: $0) } ?? ""
         busySince[id] = nil
         let outcome = pendingOutcome.removeValue(forKey: id) ?? outcomeHint
 

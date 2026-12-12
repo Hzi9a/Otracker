@@ -29,6 +29,10 @@
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Otracker uses the microphone to turn your voice into a prompt.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Otracker transcribes your voice into a prompt.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Otracker connects to the OpenCode server on your own computer.</string>
 	<key>UILaunchScreen</key>

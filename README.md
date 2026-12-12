@@ -21,7 +21,8 @@ app, point it at your own `opencode serve` instance, and go.
 - ChatGPT-style home with a prompt and an attachment button
 - Sessions in a searchable slide-out sidebar
 - Model picker for new chats and existing sessions
-- Send prompts, attach photos or files, stop a running agent
+- Send prompts, attach photos or files, dictate with the microphone, stop a running agent
+- Working timer in the session and sidebar
 - Transcript with rendered Markdown, syntax blocks, and tool activity
 - Diff preview of every changed file
 - Live UI preview of a web dev server, with a shareable snapshot

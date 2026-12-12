@@ -60,6 +60,13 @@ final class MarkdownParserTests: XCTestCase {
         XCTAssertNil(APIClient.normalize(""))
     }
 
+    func testElapsedFormatting() {
+        let base = Date(timeIntervalSince1970: 1000)
+        XCTAssertEqual(elapsedText(since: base, now: base), "00:00")
+        XCTAssertEqual(elapsedText(since: base, now: base.addingTimeInterval(65)), "01:05")
+        XCTAssertEqual(elapsedText(since: base, now: base.addingTimeInterval(3661)), "1:01:01")
+    }
+
     func testBusyComparison() {
         let busy = SessionInfo(
             id: "busy",

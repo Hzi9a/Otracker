@@ -1,8 +1,7 @@
-# Otracker 1.1.0
+# Otracker 1.2.0
 
-A native iPhone client for an OpenCode server you run yourself. This release
-brings the chat-first layout, model picking, attachments, rendered Markdown,
-and a UI snapshot preview.
+This release fixes the working timer, adds live voice dictation, and gives the
+attachment clip a Nothing-style dot-matrix look.
 
 ## What it does
 
@@ -10,6 +9,8 @@ and a UI snapshot preview.
 - Keeps sessions in a searchable slide-out sidebar.
 - Picks a model for a new chat, or switches the model of an existing session.
 - Sends photos and files as inline attachments.
+- Dictates prompts with the microphone and live speech recognition.
+- Shows a running timer in the session and in the sidebar.
 - Renders assistant Markdown, code blocks, lists, and links.
 - Follows the transcript, including tool calls and shell previews.
 - Opens a diff of every changed file in the session.

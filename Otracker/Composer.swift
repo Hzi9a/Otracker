@@ -174,6 +174,7 @@ struct Composer: View {
     @State private var showPhotoPicker = false
     @State private var showFilePicker = false
     @State private var attachmentError: String?
+    @StateObject private var speech = SpeechRecognizer()
     @FocusState private var focused: Bool
 
     private var canSend: Bool {
@@ -195,8 +196,20 @@ struct Composer: View {
                 }
             }
 
-            if let attachmentError = attachmentError {
-                Text(attachmentError)
+            if speech.isRecording {
+                HStack(spacing: 7) {
+                    PulseDot()
+                    Eyebrow(text: "Listening", color: Ink.accent)
+                    Text("Speak now")
+                        .font(Mono.font(8))
+                        .foregroundColor(Ink.dim)
+                    Spacer()
+                }
+                .padding(.horizontal, 4)
+            }
+
+            if let errorText = attachmentError ?? speech.error {
+                Text(errorText)
                     .font(Mono.font(9))
                     .foregroundColor(Ink.danger)
                     .padding(.horizontal, 4)
@@ -215,14 +228,13 @@ struct Composer: View {
                         Label("File", systemImage: "doc")
                     }
                 } label: {
-                    Image(systemName: "paperclip")
-                        .font(.system(size: 15, weight: .regular))
-                        .foregroundColor(Ink.body)
+                    DotPaperclip(size: 21)
                         .frame(width: 38, height: 38)
                         .overlay(Rectangle().stroke(Ink.line, lineWidth: 1))
                 }
                 .menuStyle(BorderlessButtonMenuStyle())
                 .disabled(attachments.count >= 4)
+                .accessibilityLabel("Attach a photo or file")
 
                 ZStack(alignment: .topLeading) {
                     if text.isEmpty {
@@ -247,6 +259,22 @@ struct Composer: View {
                         )
                         .focused($focused)
                 }
+
+                Button {
+                    toggleSpeech()
+                } label: {
+                    Image(systemName: speech.isRecording ? "stop.fill" : "mic.fill")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(speech.isRecording ? Ink.accent : Ink.body)
+                        .frame(width: 38, height: 38)
+                        .overlay(
+                            Rectangle()
+                                .stroke(speech.isRecording ? Ink.accent : Ink.line, lineWidth: 1)
+                        )
+                }
+                .buttonStyle(PlainButtonStyle())
+                .accessibilityLabel(speech.isRecording ? "Stop dictation" : "Dictate")
+                .disabled(isSending)
 
                 Button {
                     send()
@@ -296,6 +324,9 @@ struct Composer: View {
         ) { result in
             handleFiles(result)
         }
+        .onDisappear {
+            speech.stop()
+        }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
@@ -336,9 +367,27 @@ struct Composer: View {
 
     private func send() {
         guard canSend else { return }
+        speech.stop()
         focused = false
         attachmentError = nil
         onSend()
+    }
+
+    private func toggleSpeech() {
+        if speech.isRecording {
+            speech.stop()
+            return
+        }
+
+        let base = text
+        speech.start { partial in
+            if partial.isEmpty {
+                text = base
+            } else {
+                let prefix = base.isEmpty ? "" : (base.hasSuffix(" ") ? base : base + " ")
+                text = prefix + partial
+            }
+        }
     }
 
     private func addImages(_ images: [UIImage]) {
