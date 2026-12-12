@@ -9,18 +9,21 @@ final class SpeechRecognizer: ObservableObject {
     @Published var transcript = ""
     @Published var error: String?
 
+    /// Set once when dictation finishes, so the composer can append the text
+    /// without rewriting what the user already typed.
+    @Published var completedTranscript: String?
+
     private let recognizer = SFSpeechRecognizer(locale: Locale.current)
     private let audioEngine = AVAudioEngine()
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var hasTap = false
-    private var onTranscript: ((String) -> Void)?
 
-    func start(onTranscript: @escaping (String) -> Void) {
+    func start() {
         guard !isRecording else { return }
         error = nil
         transcript = ""
-        self.onTranscript = onTranscript
+        completedTranscript = nil
 
         SFSpeechRecognizer.requestAuthorization { [weak self] status in
             DispatchQueue.main.async {
@@ -87,11 +90,8 @@ final class SpeechRecognizer: ObservableObject {
                     guard let self = self else { return }
                     if let result = result {
                         self.transcript = result.bestTranscription.formattedString
-                        if self.isRecording {
-                            self.onTranscript?(self.transcript)
-                        }
                         if result.isFinal {
-                            self.stop()
+                            self.finish()
                         }
                     }
                     if let error = error, self.isRecording {
@@ -106,6 +106,17 @@ final class SpeechRecognizer: ObservableObject {
         }
     }
 
+    /// Finish dictation and hand the current transcript to the composer.
+    func finish() {
+        guard isRecording else { return }
+        let value = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        stop()
+        if !value.isEmpty {
+            completedTranscript = value
+        }
+    }
+
+    /// Stop without appending anything.
     func stop() {
         if audioEngine.isRunning {
             audioEngine.stop()
@@ -119,7 +130,6 @@ final class SpeechRecognizer: ObservableObject {
         request = nil
         task = nil
         isRecording = false
-        onTranscript = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 }

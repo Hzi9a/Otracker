@@ -178,7 +178,8 @@ struct Composer: View {
     @FocusState private var focused: Bool
 
     private var canSend: Bool {
-        !isSending && (!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty)
+        !isSending && !speech.isRecording
+            && (!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty)
     }
 
     var body: some View {
@@ -197,13 +198,24 @@ struct Composer: View {
             }
 
             if speech.isRecording {
-                HStack(spacing: 7) {
+                HStack(alignment: .top, spacing: 7) {
                     PulseDot()
-                    Eyebrow(text: "Listening", color: Ink.accent)
-                    Text("Speak now")
-                        .font(Mono.font(8))
-                        .foregroundColor(Ink.dim)
-                    Spacer()
+                    VStack(alignment: .leading, spacing: 2) {
+                        Eyebrow(text: "Listening", color: Ink.accent)
+                        Text(speech.transcript.isEmpty ? "Speak now" : speech.transcript)
+                            .font(Mono.font(9))
+                            .foregroundColor(Ink.muted)
+                            .lineLimit(2)
+                    }
+                    Spacer(minLength: 4)
+                    Button {
+                        speech.stop()
+                    } label: {
+                        Text("CANCEL")
+                            .font(Mono.font(8, weight: .medium))
+                            .foregroundColor(Ink.dim)
+                    }
+                    .buttonStyle(PlainButtonStyle())
                 }
                 .padding(.horizontal, 4)
             }
@@ -273,7 +285,7 @@ struct Composer: View {
                         )
                 }
                 .buttonStyle(PlainButtonStyle())
-                .accessibilityLabel(speech.isRecording ? "Stop dictation" : "Dictate")
+                .accessibilityLabel(speech.isRecording ? "Finish dictation" : "Dictate")
                 .disabled(isSending)
 
                 Button {
@@ -323,6 +335,11 @@ struct Composer: View {
             allowsMultipleSelection: true
         ) { result in
             handleFiles(result)
+        }
+        .onChange(of: speech.completedTranscript) { value in
+            guard let value = value else { return }
+            appendSpeech(value)
+            speech.completedTranscript = nil
         }
         .onDisappear {
             speech.stop()
@@ -375,18 +392,21 @@ struct Composer: View {
 
     private func toggleSpeech() {
         if speech.isRecording {
-            speech.stop()
-            return
+            speech.finish()
+        } else {
+            speech.start()
         }
+    }
 
-        let base = text
-        speech.start { partial in
-            if partial.isEmpty {
-                text = base
-            } else {
-                let prefix = base.isEmpty ? "" : (base.hasSuffix(" ") ? base : base + " ")
-                text = prefix + partial
-            }
+    private func appendSpeech(_ value: String) {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        if text.isEmpty {
+            text = trimmed
+        } else if text.hasSuffix(" ") || text.hasSuffix("\n") {
+            text += trimmed
+        } else {
+            text += " " + trimmed
         }
     }
 

@@ -1,7 +1,8 @@
-# Otracker 1.2.0
+# Otracker 1.2.1
 
-This release fixes the working timer, adds live voice dictation, and gives the
-attachment clip a Nothing-style dot-matrix look.
+Dictation now appends when you finish speaking instead of rewriting the prompt
+while you talk. The timer, microphone, and dot-matrix clip from 1.2.0 are
+unchanged.
 
 ## What it does
 
@@ -9,7 +10,8 @@ attachment clip a Nothing-style dot-matrix look.
 - Keeps sessions in a searchable slide-out sidebar.
 - Picks a model for a new chat, or switches the model of an existing session.
 - Sends photos and files as inline attachments.
-- Dictates prompts with the microphone and live speech recognition.
+- Dictates prompts with the microphone; the finished sentence is appended to
+  what you already typed.
 - Shows a running timer in the session and in the sidebar.
 - Renders assistant Markdown, code blocks, lists, and links.
 - Follows the transcript, including tool calls and shell previews.
