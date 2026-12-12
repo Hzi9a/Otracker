@@ -49,6 +49,8 @@ enum AttachmentPrep {
         defer {
             if accessing { url.stopAccessingSecurityScopedResource() }
         }
+        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        guard size <= maxBytes else { return nil }
         guard let data = try? Data(contentsOf: url), data.count <= maxBytes else { return nil }
         let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType
             ?? "application/octet-stream"

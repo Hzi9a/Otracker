@@ -14,7 +14,7 @@ app, point it at your own `opencode serve` instance, and go.
 [![Works with OpenCode](https://opencode.ai/brand/badges/opencode-works-with-a-dark-20.svg)](https://opencode.ai)
 
 <p align="center">
-  <img src="docs/ui-preview.png" alt="Otracker UI preview: session list, live transcript, and setup">
+  <img src="docs/ui-preview.png" alt="Otracker UI preview: new chat, live transcript, and session sidebar">
 </p>
 <p align="center"><sub>UI preview. The shipped app follows this layout and palette.</sub></p>
 
@@ -49,8 +49,9 @@ OPENCODE_SERVER_PASSWORD='choose-a-strong-password' \
   opencode serve --hostname 0.0.0.0 --port 4096
 ```
 
-The server prints its password on start. The app accepts that password, or a
-short-lived pairing code created from the server, for example:
+The app accepts the password you set above. If you leave the variable out,
+`opencode serve` prints a generated password on start. A short-lived pairing
+code also works, for example:
 
 ```sh
 curl -u opencode:'choose-a-strong-password' -X POST http://localhost:4096/api/pair
