@@ -296,6 +296,23 @@ struct APIClient {
         )
     }
 
+    func forms(sessionID: String) async throws -> [FormInfo] {
+        let list: FormList = try await send(
+            request("/api/session/\(escape(sessionID))/form")
+        )
+        return list.data
+    }
+
+    func replyForm(sessionID: String, formID: String, answer: [String: Any]) async throws {
+        try await sendNoContent(
+            request(
+                "/api/session/\(escape(sessionID))/form/\(escape(formID))/reply",
+                method: "POST",
+                json: ["answer": answer]
+            )
+        )
+    }
+
     func diff(sessionID: String) async throws -> [FileDiff] {
         let envelope: Envelope<[FileDiff]> = try await send(
             request("/api/session/\(escape(sessionID))/diff")

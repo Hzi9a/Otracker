@@ -46,6 +46,7 @@ final class AppModel: ObservableObject {
     @Published var notificationsEnabled: Bool
     @Published var activeSessionID: String?
     @Published var permissionPings: [String: Int] = [:]
+    @Published var formPings: [String: Int] = [:]
     @Published var models: [ModelInfo] = []
     @Published var preferredModel: ModelChoice?
     @Published var defaultModel: ModelChoice?
@@ -544,6 +545,21 @@ final class AppModel: ObservableObject {
                 title: "Permission needed",
                 body: resources.isEmpty ? action : "\(action) · \(resources)"
             )
+
+        case "form.created":
+            if let id = event.data?["form"]?["sessionID"]?.stringValue {
+                formPings[id, default: 0] += 1
+            }
+            guard notificationsEnabled else { return }
+            LocalNotify.post(
+                title: "Question waiting",
+                body: "Open the session to answer the form."
+            )
+
+        case "form.replied", "form.cancelled":
+            if let id = event.sessionID {
+                formPings[id, default: 0] += 1
+            }
 
         default:
             break

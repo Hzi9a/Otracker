@@ -15,6 +15,7 @@ final class SessionViewModel: ObservableObject {
     @Published var olderCursor: String?
     @Published var permissions: [PermissionRequest] = []
     @Published var replyingPermissions: Set<String> = []
+    @Published var forms: [FormInfo] = []
 
     private let app: AppModel
     private let session: SessionInfo
@@ -53,6 +54,9 @@ final class SessionViewModel: ObservableObject {
             olderCursor = page.cursor?.next
             if let list = try? await client.permissions(sessionID: sessionID) {
                 permissions = list
+            }
+            if let list = try? await client.forms(sessionID: sessionID) {
+                forms = list
             }
             initialLoading = false
             error = nil
@@ -130,6 +134,16 @@ final class SessionViewModel: ObservableObject {
         }
     }
 
+    func submit(form: FormInfo, answer: [String: Any]) async throws {
+        guard let client = app.client else {
+            throw APIError.message("Not connected to a server.")
+        }
+        try await client.replyForm(sessionID: sessionID, formID: form.id, answer: answer)
+        forms.removeAll { $0.id == form.id }
+        await refresh()
+        await app.refreshSessions()
+    }
+
     func clearError() {
         error = nil
     }
@@ -168,6 +182,7 @@ struct SessionView: View {
     @State private var showChanges = false
     @State private var showPreview = false
     @State private var showModelPicker = false
+    @State private var activeForm: FormInfo?
 
     private let bottomAnchor = "otracker.bottom"
 
@@ -201,6 +216,10 @@ struct SessionView: View {
                 permissionStack
             }
 
+            if !vm.forms.isEmpty {
+                formStack
+            }
+
             if let error = vm.error {
                 errorStrip(error)
             }
@@ -232,6 +251,15 @@ struct SessionView: View {
         }
         .onChange(of: app.permissionPings[session.id] ?? 0) { _ in
             Task { await vm.refresh() }
+        }
+        .onChange(of: app.formPings[session.id] ?? 0) { _ in
+            Task { await vm.refresh() }
+        }
+        .sheet(item: $activeForm) { form in
+            FormSheet(form: form) { answer in
+                try await vm.submit(form: form, answer: answer)
+            }
+            .preferredColorScheme(.dark)
         }
         .task {
             await vm.run()
@@ -395,6 +423,38 @@ struct SessionView: View {
         }
         .buttonStyle(PlainButtonStyle())
         .disabled(vm.loadingOlder)
+    }
+
+    // MARK: - Forms
+
+    private var formStack: some View {
+        VStack(spacing: 6) {
+            ForEach(vm.forms) { form in
+                HStack(alignment: .top, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Eyebrow(text: "Question", color: Ink.accent)
+                        Text(form.title)
+                            .font(Mono.font(11, weight: .medium))
+                            .foregroundColor(Ink.heading)
+                            .lineLimit(2)
+                        Text("\(form.fields.filter { $0.hidden != true }.count) fields")
+                            .font(Mono.font(9))
+                            .foregroundColor(Ink.dim)
+                    }
+                    Spacer(minLength: 6)
+                    Button("ANSWER") {
+                        activeForm = form
+                    }
+                    .buttonStyle(SmallButtonStyle(tint: Ink.heading))
+                }
+                .padding(10)
+                .background(Ink.bg)
+                .overlay(Rectangle().stroke(Ink.lineStrong, lineWidth: 1))
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Ink.panel)
     }
 
     // MARK: - Permissions

@@ -1,8 +1,8 @@
-# Otracker 1.3.0
+# Otracker 1.4.0
 
-Permission questions now appear inside the session with Allow once, Always,
-and Reject, and running sessions appear on the Lock Screen as a Live Activity
-with a live timer.
+Multi-field question forms now appear inside the session with text, numbers,
+booleans, single-choice options, and multi-select options. Permission prompts
+and the Lock Screen Live Activity from 1.3.0 are included.
 
 ## What it does
 
@@ -10,6 +10,7 @@ with a live timer.
 - Keeps sessions in a searchable slide-out sidebar.
 - Picks a model for a new chat, or switches the model of an existing session.
 - Shows pending permission questions and lets you approve or reject them.
+- Answers the agent's multi-field question forms with validation.
 - Shows running sessions on the Lock Screen with a Live Activity.
 - Sends photos and files as inline attachments.
 - Dictates prompts with the microphone; the finished sentence is appended to

@@ -44,6 +44,11 @@ enum JSONValue: Decodable {
         return value
     }
 
+    var boolValue: Bool? {
+        guard case .bool(let value) = self else { return nil }
+        return value
+    }
+
     var intValue: Int? {
         guard case .number(let value) = self else { return nil }
         return Int(value)
@@ -313,6 +318,60 @@ struct PermissionRequest: Decodable, Identifiable {
 
 struct PermissionList: Decodable {
     let data: [PermissionRequest]
+}
+
+struct FormOption: Decodable, Identifiable {
+    let value: String
+    let label: String
+    let description: String?
+
+    var id: String { value }
+}
+
+struct FormField: Decodable, Identifiable {
+    let key: String
+    let type: String
+    let title: String?
+    let description: String?
+    let required: Bool?
+    let hidden: Bool?
+    let placeholder: String?
+    let options: [FormOption]?
+    let custom: Bool?
+    let format: String?
+    let minLength: Int?
+    let maxLength: Int?
+    let minimum: JSONValue?
+    let maximum: JSONValue?
+    let minItems: Int?
+    let maxItems: Int?
+    let url: String?
+    let defaultValue: JSONValue?
+
+    enum CodingKeys: String, CodingKey {
+        case key, type, title, description, required, hidden, placeholder
+        case options, custom, format, minLength, maxLength, minimum, maximum
+        case minItems, maxItems, url
+        case defaultValue = "default"
+    }
+
+    var id: String { key }
+
+    var displayTitle: String {
+        let trimmed = (title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? key : trimmed
+    }
+}
+
+struct FormInfo: Decodable, Identifiable {
+    let id: String
+    let sessionID: String
+    let title: String
+    let fields: [FormField]
+}
+
+struct FormList: Decodable {
+    let data: [FormInfo]
 }
 
 struct LiveStatus: Equatable {
