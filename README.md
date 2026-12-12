@@ -23,7 +23,7 @@ app, point it at your own `opencode serve` instance, and go.
 - Model picker for new chats and existing sessions
 - Permission questions with Allow once, Always, and Reject
 - Multi-field question forms with text, choice, boolean, and number inputs
-- Lock Screen Live Activity for running sessions
+- Persistent Lock Screen Live Activity with model, project, elapsed time, and run state
 - Send prompts, attach photos or files, dictate with the microphone, stop a running agent
 - Working timer in the session and sidebar
 - Transcript with rendered Markdown, syntax blocks, and tool activity

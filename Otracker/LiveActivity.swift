@@ -9,14 +9,16 @@ enum LiveActivityBridge {
         sessions: [SessionInfo],
         working: [String: Bool],
         statuses: [String: LiveStatus],
-        starts: [String: Date]
+        starts: [String: Date],
+        modelNames: [String: String]
     ) {
         if #available(iOS 16.2, *) {
             LiveActivityCoordinator.shared.sync(
                 sessions: sessions,
                 working: working,
                 statuses: statuses,
-                starts: starts
+                starts: starts,
+                modelNames: modelNames
             )
         }
     }
@@ -33,82 +35,119 @@ enum LiveActivityBridge {
 private final class LiveActivityCoordinator {
     static let shared = LiveActivityCoordinator()
 
-    private var starting: Set<String> = []
+    private var requesting = false
+    private var canStartIdle = true
 
     func sync(
         sessions: [SessionInfo],
         working: [String: Bool],
         statuses: [String: LiveStatus],
-        starts: [String: Date]
+        starts: [String: Date],
+        modelNames: [String: String]
     ) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
 
-        let busy = sessions.filter { working[$0.id] == true }
-        let busyIDs = Set(busy.map { $0.id })
+        let entries = buildEntries(
+            sessions: sessions,
+            working: working,
+            statuses: statuses,
+            starts: starts,
+            modelNames: modelNames
+        )
+        let activities = Activity<OtrackerActivityAttributes>.activities
+        let main = activities.first(where: { $0.attributes.id == "main" })
 
-        for activity in Activity<OtrackerActivityAttributes>.activities
-        where !busyIDs.contains(activity.attributes.sessionID) {
-            var state = activity.content.state
-            if let session = sessions.first(where: { $0.id == activity.attributes.sessionID }) {
-                switch session.outcome {
-                case "failed":
-                    state.status = "Failed"
-                case "interrupted":
-                    state.status = "Stopped"
-                default:
-                    state.status = "Finished"
-                }
-            } else {
-                state.status = "Finished"
+        guard !entries.isEmpty else {
+            if let main = main {
+                Task { await main.end(nil, dismissalPolicy: .immediate) }
             }
-            let content = ActivityContent(state: state, staleDate: nil)
-            Task { await activity.end(content, dismissalPolicy: .default) }
+            return
         }
 
-        for session in busy.prefix(3) {
-            guard let startedAt = starts[session.id] else { continue }
-            let live = statuses[session.id]
-            let status: String
-            if let live = live, live.type == "retry" {
-                status = "Retry \(live.attempt ?? 0)"
-            } else {
-                status = "Working"
-            }
+        let state = OtrackerActivityAttributes.ContentState(sessions: entries)
 
-            let state = OtrackerActivityAttributes.ContentState(
-                title: session.displayTitle,
-                status: status,
-                detail: live?.message ?? (session.directoryName.isEmpty ? nil : session.directoryName),
-                startedAt: startedAt
+        if let main = main {
+            if main.content.state != state {
+                let content = ActivityContent(state: state, staleDate: nil)
+                Task { await main.update(content) }
+            }
+            canStartIdle = false
+            return
+        }
+
+        let hasWorking = entries.contains { $0.endedAt == nil }
+        guard canStartIdle || hasWorking, !requesting else { return }
+
+        requesting = true
+        defer { requesting = false }
+        do {
+            _ = try Activity.request(
+                attributes: OtrackerActivityAttributes(id: "main"),
+                content: ActivityContent(state: state, staleDate: nil),
+                pushType: nil
             )
-
-            if let activity = Activity<OtrackerActivityAttributes>.activities.first(where: {
-                $0.attributes.sessionID == session.id
-            }) {
-                if activity.content.state != state {
-                    let content = ActivityContent(state: state, staleDate: nil)
-                    Task { await activity.update(content) }
-                }
-            } else if !starting.contains(session.id) {
-                starting.insert(session.id)
-                defer { starting.remove(session.id) }
-                do {
-                    _ = try Activity.request(
-                        attributes: OtrackerActivityAttributes(sessionID: session.id),
-                        content: ActivityContent(state: state, staleDate: nil),
-                        pushType: nil
-                    )
-                } catch {
-                    // Live Activities may be disabled by the user or the app may
-                    // not be in the foreground when the run starts.
-                }
-            }
+            canStartIdle = false
+        } catch {
+            // The app may be backgrounded, or Live Activities may be disabled.
         }
     }
 
     func endAll() {
         for activity in Activity<OtrackerActivityAttributes>.activities {
             Task { await activity.end(nil, dismissalPolicy: .immediate) }
+        }
+    }
+
+    private func buildEntries(
+        sessions: [SessionInfo],
+        working: [String: Bool],
+        statuses: [String: LiveStatus],
+        starts: [String: Date],
+        modelNames: [String: String]
+    ) -> [OtrackerLiveSession] {
+        let running = sessions.filter { working[$0.id] == true }
+        let rest = sessions.filter { working[$0.id] != true }
+        let visible = Array((running + rest).prefix(3))
+
+        return visible.map { session in
+            let isWorking = working[session.id] == true
+            let startedAt = starts[session.id]
+                ?? dateFromMillis(session.time?.busy)
+                ?? dateFromMillis(session.time?.created)
+                ?? Date()
+
+            let status: String
+            if isWorking {
+                if let live = statuses[session.id], live.type == "retry" {
+                    status = "Retry \(live.attempt ?? 0)"
+                } else {
+                    status = "Working"
+                }
+            } else {
+                switch session.outcome {
+                case "failed":
+                    status = "Failed"
+                case "interrupted":
+                    status = "Stopped"
+                case "succeeded":
+                    status = "Finished"
+                default:
+                    status = "Idle"
+                }
+            }
+
+            let endedAt = isWorking
+                ? nil
+                : dateFromMillis(session.time?.idle ?? session.time?.updated)
+
+            return OtrackerLiveSession(
+                id: session.id,
+                project: session.directoryName.isEmpty ? "server" : session.directoryName,
+                model: modelNames[session.id] ?? session.model?.id ?? "default",
+                startedAt: startedAt,
+                endedAt: endedAt,
+                status: status
+            )
         }
     }
 }
@@ -119,7 +158,8 @@ enum LiveActivityBridge {
         sessions: [SessionInfo],
         working: [String: Bool],
         statuses: [String: LiveStatus],
-        starts: [String: Date]
+        starts: [String: Date],
+        modelNames: [String: String]
     ) {}
 
     static func endAll() {}

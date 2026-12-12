@@ -2,15 +2,21 @@
 import ActivityKit
 import Foundation
 
+struct OtrackerLiveSession: Codable, Hashable, Identifiable {
+    var id: String
+    var project: String
+    var model: String
+    var startedAt: Date
+    var endedAt: Date?
+    var status: String
+}
+
 @available(iOS 16.1, *)
 struct OtrackerActivityAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {
-        var title: String
-        var status: String
-        var detail: String?
-        var startedAt: Date
+        var sessions: [OtrackerLiveSession]
     }
 
-    var sessionID: String
+    var id: String
 }
 #endif

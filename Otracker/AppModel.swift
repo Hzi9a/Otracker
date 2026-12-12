@@ -569,16 +569,19 @@ final class AppModel: ObservableObject {
 
     private func syncLiveActivities() {
         var starts: [String: Date] = [:]
-        for session in sessions where working[session.id] == true {
+        var modelNames: [String: String] = [:]
+        for session in sessions {
             if let started = busyStart(session) {
                 starts[session.id] = started
             }
+            modelNames[session.id] = modelName(for: session.model)
         }
         LiveActivityBridge.sync(
             sessions: sessions,
             working: working,
             statuses: statusDetail,
-            starts: starts
+            starts: starts,
+            modelNames: modelNames
         )
     }
 
