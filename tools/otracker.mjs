@@ -134,6 +134,12 @@ async function notify() {
       return;
     }
 
+    if (event.type === "form.created") {
+      const form = data.form || {};
+      await publish("Question waiting", form.title || "Open Otracker to answer.", "question");
+      return;
+    }
+
     const outcomes = ["session.execution.succeeded", "session.execution.failed", "session.execution.interrupted"];
     if (!outcomes.includes(event.type)) return;
 
