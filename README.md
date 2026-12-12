@@ -127,6 +127,9 @@ Otracker itself never contacts a third party.
   app allows HTTP so it can talk to those private addresses.
 - The app has no analytics, crash reporting, or networking beyond the server
   address you enter.
+- Voice dictation uses Apple's Speech framework. It prefers on-device
+  recognition; iOS may use Apple's speech service when the language model is
+  not available locally.
 - There is no default server, account, or personal data in the source.
 
 ## Limitations

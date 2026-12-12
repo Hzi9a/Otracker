@@ -244,7 +244,8 @@ final class AppModel: ObservableObject {
     }
 
     func busyStart(_ session: SessionInfo) -> Date? {
-        let serverStart = dateFromMillis(session.time?.busy)
+        let now = Date()
+        let serverStart = dateFromMillis(session.time?.busy).flatMap { $0 <= now ? $0 : nil }
         if let localStart = busySince[session.id] {
             if let serverStart = serverStart {
                 return min(localStart, serverStart)
@@ -277,7 +278,9 @@ final class AppModel: ObservableObject {
         statusDetail[id] = nil
         let session = sessions.first(where: { $0.id == id })
         let title = session?.displayTitle ?? "Session"
-        let earliest = [busySince[id], dateFromMillis(session?.time?.busy)]
+        let now = Date()
+        let serverStart = dateFromMillis(session?.time?.busy).flatMap { $0 <= now ? $0 : nil }
+        let earliest = [busySince[id], serverStart]
             .compactMap { $0 }
             .min()
         let elapsed = earliest.map { elapsedText(since: $0) } ?? ""
