@@ -9,7 +9,7 @@ coding agent. Send prompts to the agent running on your computer, watch long
 runs from anywhere, and read the diff it produced.
 
 Built for jailbroken iOS 15 and later, including the iPhone 8 Plus. Open the
-app, point it at your own `opencode serve` instance, and go.
+app, point it at the OpenCode service on your computer, and go.
 
 [![Works with OpenCode](https://opencode.ai/brand/badges/opencode-works-with-a-dark-20.svg)](https://opencode.ai)
 
@@ -20,9 +20,13 @@ app, point it at your own `opencode serve` instance, and go.
 
 - ChatGPT-style home with a prompt and an attachment button
 - Sessions in a searchable slide-out sidebar
+- Agent picker for new chats and existing sessions
+- Slash command picker and `/command args` support in the composer
 - Model picker for new chats and existing sessions
 - Permission questions with Allow once, Always, and Reject
 - Multi-field question forms with text, choice, boolean, and number inputs
+- Pending questions from any session, including sessions started on the
+  computer, answered from the home screen or the session
 - Persistent Lock Screen Live Activity with model, project, elapsed time, and run state
 - Send prompts, attach photos or files, dictate with the microphone, stop a running agent
 - Working timer in the session and sidebar
@@ -47,24 +51,35 @@ OpenCode is a trademark of Anomaly.
 
 ## Run the server
 
-```sh
-# Bind to all interfaces so the phone can reach it.
-OPENCODE_SERVER_PASSWORD='choose-a-strong-password' \
-  opencode serve --hostname 0.0.0.0 --port 4096
-```
+OpenCode v2 runs terminal sessions on a shared background service. Point the
+app at that same service so live questions and permissions from sessions you
+started on the computer are visible on the phone. A separate `opencode serve`
+process shares session history but not pending questions or permissions, so
+answering questions in sessions started on the computer will not work there.
 
-The app accepts the password you set above. If you leave the variable out,
-`opencode serve` prints a generated password on start. A short-lived pairing
-code also works, for example:
+1. Expose the shared service where the phone can reach it (LAN or Tailscale),
+   or use the OpenTunnel URL from `opencode api get /api/info`:
 
-```sh
-curl -u opencode:'choose-a-strong-password' -X POST http://localhost:4096/api/pair
-# {"code":"…","expires_in":300}
-```
+   ```sh
+   opencode service set hostname 0.0.0.0
+   opencode service status
+   ```
 
-To reach the server from outside your home network, install Tailscale on both
-devices and use the computer's `100.x.y.z` address in Otracker. Do not expose
-`opencode serve` directly to the public internet.
+2. Create a pairing code:
+
+   ```sh
+   opencode pair
+   ```
+
+   Paste the code from the link after `/auth/connect/` into Otracker. You can
+   also use the password in `~/.config/opencode/service.json`.
+
+3. In Otracker enter the service URL (`http://<computer-ip>:<port>`) and the
+   pairing code or password.
+
+To use the service over the internet, enable remote pairing with
+`opencode pair --remote` or connect through Tailscale. Do not expose the
+service directly to the public internet.
 
 ## Install
 
@@ -137,7 +152,10 @@ Otracker itself never contacts a third party.
 
 ## Limitations
 
-- Permissions can be watched but not approved from the phone yet.
+- Questions and permission approvals from computer-started sessions only
+  appear when Otracker is connected to the same OpenCode background service
+  that runs those sessions. A separate `opencode serve` process does not share
+  pending prompts.
 - Reasonings are hidden. Tool calls show a one-line summary.
 - The UI preview loads a web app. A native app still needs a screenshot from
   the agent or the computer.

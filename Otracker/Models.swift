@@ -126,8 +126,60 @@ struct ModelsResponse: Decodable {
     let data: [ModelInfo]
 }
 
+struct AgentsResponse: Decodable {
+    let data: [AgentInfo]
+}
+
 struct DefaultModelResponse: Decodable {
     let data: ModelInfo?
+}
+
+struct AgentInfo: Decodable, Identifiable {
+    let id: String
+    let name: String
+    let description: String?
+    let mode: String
+    let hidden: Bool
+
+    var displayName: String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? id : trimmed
+    }
+
+    var isSelectable: Bool {
+        !hidden && (mode == "primary" || mode == "all")
+    }
+}
+
+struct CommandInfo: Decodable, Identifiable {
+    let name: String
+    let description: String?
+
+    var id: String { name }
+}
+
+struct CommandsResponse: Decodable {
+    let data: [CommandInfo]
+}
+
+struct SlashCommand: Equatable {
+    let name: String
+    let arguments: String
+}
+
+func parseSlashCommand(_ text: String, commands: [CommandInfo]) -> SlashCommand? {
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard trimmed.hasPrefix("/") else { return nil }
+    let body = trimmed.dropFirst()
+    let rawName = body.prefix { !$0.isWhitespace }
+    guard !rawName.isEmpty else { return nil }
+    let name = String(rawName)
+    guard commands.contains(where: { $0.name == name }) else { return nil }
+    let rest = String(body.dropFirst(rawName.count))
+    return SlashCommand(
+        name: name,
+        arguments: rest.trimmingCharacters(in: .whitespacesAndNewlines)
+    )
 }
 
 struct ModelChoice: Codable, Equatable, Identifiable {

@@ -50,6 +50,10 @@ final class AppModel: ObservableObject {
     @Published var models: [ModelInfo] = []
     @Published var preferredModel: ModelChoice?
     @Published var defaultModel: ModelChoice?
+    @Published var agents: [AgentInfo] = []
+    @Published var commands: [CommandInfo] = []
+    @Published var preferredAgent: String?
+    @Published var pendingForms: [FormInfo] = []
     @Published var lastDirectory: String
 
     var client: APIClient?
@@ -59,6 +63,7 @@ final class AppModel: ObservableObject {
         static let secret = "otracker.server.secret"
         static let notifications = "otracker.notifications"
         static let preferredModel = "otracker.preferredModel"
+        static let preferredAgent = "otracker.preferredAgent"
         static let lastDirectory = "otracker.lastDirectory"
     }
 
@@ -71,6 +76,11 @@ final class AppModel: ObservableObject {
     private var busySince: [String: Date] = [:]
     private var pendingOutcome: [String: String] = [:]
     private var refreshing = false
+    private var agentsDirectory: String?
+    private var agentsRequest = 0
+    private var commandsDirectory: String?
+    private var commandsRequest = 0
+    private var settledFormIDs: Set<String> = []
 
     init() {
         let storedURL = UserDefaults.standard.string(forKey: Keys.serverURL) ?? ""
@@ -80,6 +90,7 @@ final class AppModel: ObservableObject {
         if let data = UserDefaults.standard.data(forKey: Keys.preferredModel) {
             preferredModel = try? JSONDecoder().decode(ModelChoice.self, from: data)
         }
+        preferredAgent = UserDefaults.standard.string(forKey: Keys.preferredAgent)
         isConfigured = false
         state = .offline("Not connected")
 
@@ -143,6 +154,9 @@ final class AppModel: ObservableObject {
         startStreams()
         await refreshSessions()
         await loadModels()
+        let directory = lastDirectory.isEmpty ? nil : lastDirectory
+        await loadAgents(directory: directory)
+        await loadCommands(directory: directory)
         if notificationsEnabled {
             LocalNotify.requestAuthorization()
         }
@@ -159,6 +173,9 @@ final class AppModel: ObservableObject {
             startStreams()
             await refreshSessions()
             await loadModels()
+            let directory = lastDirectory.isEmpty ? nil : lastDirectory
+            await loadAgents(directory: directory)
+            await loadCommands(directory: directory)
         } catch {
             state = .offline("Offline")
             lastError = friendly(error)
@@ -180,6 +197,12 @@ final class AppModel: ObservableObject {
         statusDetail = [:]
         lastKnownBusy = [:]
         busySince = [:]
+        agents = []
+        commands = []
+        agentsDirectory = nil
+        commandsDirectory = nil
+        pendingForms = []
+        settledFormIDs = []
         serverInfo = nil
         lastError = nil
         state = .offline("Not connected")
@@ -194,6 +217,9 @@ final class AppModel: ObservableObject {
             startStreams()
             await refreshSessions()
             await loadModels()
+            let directory = lastDirectory.isEmpty ? nil : lastDirectory
+            await loadAgents(directory: directory)
+            await loadCommands(directory: directory)
         } catch {
             state = .offline("Offline")
             lastError = friendly(error)
@@ -216,6 +242,7 @@ final class AppModel: ObservableObject {
             apply(list)
             state = .online
             lastError = nil
+            Task { await self.refreshPendingForms() }
         } catch {
             if Task.isCancelled { return }
             if let api = error as? APIError, case .unauthorized = api {
@@ -351,6 +378,145 @@ final class AppModel: ObservableObject {
         UserDefaults.standard.set(directory, forKey: Keys.lastDirectory)
     }
 
+    // MARK: - Agents and commands
+
+    private static func directoryKey(_ directory: String?) -> String {
+        directory?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    }
+
+    func loadAgents(directory: String?, force: Bool = false) async {
+        guard let client = client else { return }
+        let key = Self.directoryKey(directory)
+        if !force, agentsDirectory == key, !agents.isEmpty { return }
+        if agentsDirectory != key {
+            agents = []
+            agentsDirectory = nil
+        }
+
+        agentsRequest += 1
+        let request = agentsRequest
+        do {
+            let list = try await client.agents(directory: key.isEmpty ? nil : key)
+            guard request == agentsRequest else { return }
+            agents = list
+                .filter { $0.isSelectable }
+                .sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
+            agentsDirectory = key
+        } catch {
+            // Keep an existing list for this directory; a failed directory change stays empty.
+        }
+    }
+
+    func loadCommands(directory: String?, force: Bool = false) async {
+        guard let client = client else { return }
+        let key = Self.directoryKey(directory)
+        if !force, commandsDirectory == key, !commands.isEmpty { return }
+        if commandsDirectory != key {
+            commands = []
+            commandsDirectory = nil
+        }
+
+        commandsRequest += 1
+        let request = commandsRequest
+        do {
+            let list = try await client.commands(directory: key.isEmpty ? nil : key)
+            guard request == commandsRequest else { return }
+            commands = list.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            commandsDirectory = key
+        } catch {
+            // Keep an existing list for this directory; a failed directory change stays empty.
+        }
+    }
+
+    func setPreferredAgent(_ id: String?) {
+        preferredAgent = id
+        if let id = id, !id.isEmpty {
+            UserDefaults.standard.set(id, forKey: Keys.preferredAgent)
+        } else {
+            UserDefaults.standard.removeObject(forKey: Keys.preferredAgent)
+        }
+    }
+
+    func effectiveAgentID(for directory: String?) -> String? {
+        guard let id = preferredAgent,
+              agentsDirectory == Self.directoryKey(directory),
+              agents.contains(where: { $0.id == id }) else { return nil }
+        return id
+    }
+
+    func preferredAgentTitle(for directory: String?) -> String {
+        guard let id = effectiveAgentID(for: directory),
+              let agent = agents.first(where: { $0.id == id }) else { return "Default agent" }
+        return agent.displayName
+    }
+
+    func agentName(for id: String?) -> String {
+        guard let id = id, !id.isEmpty else { return "Default agent" }
+        if let agent = agents.first(where: { $0.id == id }) {
+            return agent.displayName
+        }
+        return id
+    }
+
+    func switchAgent(sessionID: String, to agent: String) async throws {
+        guard let client = client else {
+            throw APIError.message("Not connected to a server.")
+        }
+        try await client.switchAgent(sessionID: sessionID, to: agent)
+        if let index = sessions.firstIndex(where: { $0.id == sessionID }) {
+            sessions[index].agent = agent
+        }
+        await refreshSessions()
+    }
+
+    func parseCommand(_ text: String, directory: String?) -> SlashCommand? {
+        guard commandsDirectory == Self.directoryKey(directory) else { return nil }
+        return parseSlashCommand(text, commands: commands)
+    }
+
+    // MARK: - Pending questions
+
+    func refreshPendingForms(extraDirectory: String? = nil) async {
+        guard let client = client else { return }
+        var directories: [String] = []
+        var seen = Set<String>()
+
+        func add(_ raw: String?) {
+            let directory = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            guard !directory.isEmpty, seen.insert(directory).inserted else { return }
+            directories.append(directory)
+        }
+
+        add(extraDirectory)
+        for session in sessions where isWorking(session) || pendingForms.contains(where: { $0.sessionID == session.id }) {
+            add(session.location?.directory)
+        }
+        guard !directories.isEmpty else {
+            pendingForms = []
+            return
+        }
+
+        var collected: [String: FormInfo] = [:]
+        for directory in directories {
+            guard let list = try? await client.forms(directory: directory) else { continue }
+            for form in list where form.sessionID != "global" && !settledFormIDs.contains(form.id) {
+                collected[form.id] = form
+            }
+        }
+        if Task.isCancelled { return }
+        pendingForms = collected.values.sorted { $0.id < $1.id }
+    }
+
+    func replyForm(sessionID: String, formID: String, answer: [String: Any]) async throws {
+        guard let client = client else {
+            throw APIError.message("Not connected to a server.")
+        }
+        try await client.replyForm(sessionID: sessionID, formID: formID, answer: answer)
+        settledFormIDs.insert(formID)
+        pendingForms.removeAll { $0.id == formID }
+        await refreshSessions()
+    }
+
     func modelName(for ref: ModelRef?) -> String {
         guard let id = ref?.id else { return "DEFAULT MODEL" }
         if let info = models.first(where: {
@@ -376,29 +542,65 @@ final class AppModel: ObservableObject {
         await refreshSessions()
     }
 
-    func createAndPrompt(
-        text: String,
+    private func newSession(
         directory: String?,
         model: ModelChoice?,
-        attachments: [PendingUpload]
-    ) async throws -> SessionInfo {
+        agent: String?
+    ) async throws -> (APIClient, SessionInfo) {
         guard let client = client else {
             throw APIError.message("Not connected to a server.")
         }
-
         let session = try await client.createSession(
             title: nil,
             directory: directory,
-            model: model
+            model: model,
+            agent: agent
         )
         if let directory = directory, !directory.isEmpty {
             setLastDirectory(directory)
         }
+        return (client, session)
+    }
+
+    func createAndPrompt(
+        text: String,
+        directory: String?,
+        model: ModelChoice?,
+        agent: String?,
+        attachments: [PendingUpload]
+    ) async throws -> SessionInfo {
+        let (client, session) = try await newSession(directory: directory, model: model, agent: agent)
 
         do {
             try await client.prompt(
                 sessionID: session.id,
                 text: text,
+                attachments: attachments
+            )
+        } catch {
+            await refreshSessions()
+            throw error
+        }
+
+        await refreshSessions()
+        return session
+    }
+
+    func createAndRunCommand(
+        name: String,
+        arguments: String,
+        directory: String?,
+        model: ModelChoice?,
+        agent: String?,
+        attachments: [PendingUpload]
+    ) async throws -> SessionInfo {
+        let (client, session) = try await newSession(directory: directory, model: model, agent: agent)
+
+        do {
+            try await client.command(
+                sessionID: session.id,
+                name: name,
+                arguments: arguments,
                 attachments: attachments
             )
         } catch {
@@ -528,6 +730,12 @@ final class AppModel: ObservableObject {
                   let index = sessions.firstIndex(where: { $0.id == id }) else { return }
             sessions[index].title = title
 
+        case "session.agent.selected":
+            guard let id = event.sessionID,
+                  let agent = event.data?["agent"]?.stringValue,
+                  let index = sessions.firstIndex(where: { $0.id == id }) else { return }
+            sessions[index].agent = agent
+
         case "session.created", "session.deleted", "session.archived", "session.unarchived":
             Task { await refreshSessions() }
 
@@ -547,16 +755,30 @@ final class AppModel: ObservableObject {
             )
 
         case "form.created":
-            if let id = event.data?["form"]?["sessionID"]?.stringValue {
+            let form = event.data?["form"]
+            let sessionID = form?["sessionID"]?.stringValue
+            if let id = sessionID {
                 formPings[id, default: 0] += 1
             }
+            if let id = form?["id"]?.stringValue {
+                settledFormIDs.remove(id)
+            }
+            let directory = sessionID.flatMap { id in
+                sessions.first(where: { $0.id == id })?.location?.directory
+            }
+            Task { await refreshPendingForms(extraDirectory: directory) }
             guard notificationsEnabled else { return }
+            let title = form?["title"]?.stringValue ?? ""
             LocalNotify.post(
                 title: "Question waiting",
-                body: "Open the session to answer the form."
+                body: title.isEmpty ? "Open Otracker to answer." : title
             )
 
         case "form.replied", "form.cancelled":
+            if let id = event.data?["id"]?.stringValue {
+                settledFormIDs.insert(id)
+                pendingForms.removeAll { $0.id == id }
+            }
             if let id = event.sessionID {
                 formPings[id, default: 0] += 1
             }

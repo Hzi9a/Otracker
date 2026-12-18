@@ -5,10 +5,13 @@
 #   ./scripts/setup-ntfy.sh
 #
 # Non-interactive:
-#   OTRACKER_URL=http://127.0.0.1:4096 \
-#   OTRACKER_PASSWORD='...' \
+#   OTRACKER_URL=http://127.0.0.1:49374 \
+#   OTRACKER_PASSWORD='service-password' \
 #   NTFY_TOPIC='otracker-...' \
 #   ./scripts/setup-ntfy.sh
+#
+# OTRACKER_URL must be the shared OpenCode service (`opencode service status`),
+# not a separate `opencode serve` process, or PC-started session events are missed.
 set -eu
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -37,7 +40,7 @@ if [ -f "$ENV_FILE" ]; then
 fi
 
 if [ -z "$URL" ]; then
-    printf 'OpenCode server URL [http://127.0.0.1:4096]: '
+    printf 'OpenCode service URL [http://127.0.0.1:4096]: '
     read -r URL
 fi
 

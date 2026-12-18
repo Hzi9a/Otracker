@@ -84,6 +84,9 @@ final class SessionViewModel: ObservableObject {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (!text.isEmpty || !attachments.isEmpty), !sending, let client = app.client else { return }
 
+        let directory = currentSession.directory.isEmpty ? nil : currentSession.directory
+        await app.loadCommands(directory: directory)
+        let command = app.parseCommand(text, directory: directory)
         let payload = text.isEmpty ? "See attached." : text
         let pending = attachments
         let uploads = pending.map { $0.upload }
@@ -92,7 +95,16 @@ final class SessionViewModel: ObservableObject {
         attachments = []
         sending = true
         do {
-            try await client.prompt(sessionID: sessionID, text: payload, attachments: uploads)
+            if let command = command {
+                try await client.command(
+                    sessionID: sessionID,
+                    name: command.name,
+                    arguments: command.arguments,
+                    attachments: uploads
+                )
+            } else {
+                try await client.prompt(sessionID: sessionID, text: payload, attachments: uploads)
+            }
             try? await Task.sleep(nanoseconds: 700_000_000)
             await refresh()
             await app.refreshSessions()
@@ -135,13 +147,9 @@ final class SessionViewModel: ObservableObject {
     }
 
     func submit(form: FormInfo, answer: [String: Any]) async throws {
-        guard let client = app.client else {
-            throw APIError.message("Not connected to a server.")
-        }
-        try await client.replyForm(sessionID: sessionID, formID: form.id, answer: answer)
+        try await app.replyForm(sessionID: sessionID, formID: form.id, answer: answer)
         forms.removeAll { $0.id == form.id }
         await refresh()
-        await app.refreshSessions()
     }
 
     func clearError() {
@@ -182,6 +190,7 @@ struct SessionView: View {
     @State private var showChanges = false
     @State private var showPreview = false
     @State private var showModelPicker = false
+    @State private var showAgentPicker = false
     @State private var activeForm: FormInfo?
 
     private let bottomAnchor = "otracker.bottom"
@@ -234,10 +243,13 @@ struct SessionView: View {
                 text: $vm.draft,
                 attachments: $vm.attachments,
                 modelTitle: app.modelName(for: current.model),
+                agentTitle: app.agentName(for: current.agent),
                 projectTitle: nil,
+                commands: app.commands,
                 isSending: vm.sending,
                 onSend: { Task { await vm.send() } },
-                onModel: { showModelPicker = true }
+                onModel: { showModelPicker = true },
+                onAgent: { showAgentPicker = true }
             )
         }
         .background(Ink.bg.ignoresSafeArea())
@@ -262,6 +274,9 @@ struct SessionView: View {
             .preferredColorScheme(.dark)
         }
         .task {
+            let directory = current.directory.isEmpty ? nil : current.directory
+            await app.loadAgents(directory: directory)
+            await app.loadCommands(directory: directory)
             await vm.run()
         }
         .sheet(isPresented: $showChanges) {
@@ -283,6 +298,29 @@ struct SessionView: View {
                 Task { @MainActor in
                     do {
                         try await app.switchModel(sessionID: current.id, to: choice)
+                    } catch {
+                        vm.setError((error as? APIError)?.localizedDescription ?? error.localizedDescription)
+                    }
+                }
+            }
+            .preferredColorScheme(.dark)
+        }
+        .sheet(isPresented: $showAgentPicker) {
+            AgentPicker(
+                agents: app.agents,
+                selectedID: current.agent,
+                allowDefault: false,
+                onReload: {
+                    Task {
+                        let directory = current.directory.isEmpty ? nil : current.directory
+                        await app.loadAgents(directory: directory, force: true)
+                    }
+                }
+            ) { choice in
+                guard let choice = choice else { return }
+                Task { @MainActor in
+                    do {
+                        try await app.switchAgent(sessionID: current.id, to: choice)
                     } catch {
                         vm.setError((error as? APIError)?.localizedDescription ?? error.localizedDescription)
                     }

@@ -215,7 +215,12 @@ struct APIClient {
         return page.data
     }
 
-    func createSession(title: String?, directory: String?, model: ModelChoice? = nil) async throws -> SessionInfo {
+    func createSession(
+        title: String?,
+        directory: String?,
+        model: ModelChoice? = nil,
+        agent: String? = nil
+    ) async throws -> SessionInfo {
         var body: [String: Any] = [:]
         if let title = title, !title.trimmingCharacters(in: .whitespaces).isEmpty {
             body["title"] = title
@@ -233,10 +238,37 @@ struct APIClient {
             }
             body["model"] = modelBody
         }
+        if let agent = agent, !agent.trimmingCharacters(in: .whitespaces).isEmpty {
+            body["agent"] = agent
+        }
         let envelope: Envelope<SessionInfo> = try await send(
             request("/api/session", method: "POST", json: body)
         )
         return envelope.data
+    }
+
+    func agents(directory: String?) async throws -> [AgentInfo] {
+        let response: AgentsResponse = try await send(
+            request("/api/agent", query: locationQuery(directory))
+        )
+        return response.data
+    }
+
+    func commands(directory: String?) async throws -> [CommandInfo] {
+        let response: CommandsResponse = try await send(
+            request("/api/command", query: locationQuery(directory))
+        )
+        return response.data
+    }
+
+    func switchAgent(sessionID: String, to agent: String) async throws {
+        try await sendNoContent(
+            request(
+                "/api/session/\(escape(sessionID))/agent",
+                method: "POST",
+                json: ["agent": agent]
+            )
+        )
     }
 
     func messages(sessionID: String, limit: Int = 60, cursor: String? = nil) async throws -> MessagesPage {
@@ -256,17 +288,30 @@ struct APIClient {
     func prompt(sessionID: String, text: String, attachments: [PendingUpload] = []) async throws {
         var body: [String: Any] = ["text": text]
         if !attachments.isEmpty {
-            body["files"] = attachments.map { attachment in
-                [
-                    "uri": "data:\(attachment.mime);base64,\(attachment.data.base64EncodedString())",
-                    "name": attachment.name,
-                    "source": ["type": "inline"],
-                ]
-            }
+            body["files"] = Self.filesBody(attachments)
         }
         let _: Envelope<JSONValue> = try await send(
             request(
                 "/api/session/\(escape(sessionID))/prompt",
+                method: "POST",
+                json: body
+            )
+        )
+    }
+
+    func command(
+        sessionID: String,
+        name: String,
+        arguments: String,
+        attachments: [PendingUpload] = []
+    ) async throws {
+        var body: [String: Any] = ["name": name, "text": arguments]
+        if !attachments.isEmpty {
+            body["files"] = Self.filesBody(attachments)
+        }
+        try await sendNoContent(
+            request(
+                "/api/session/\(escape(sessionID))/command",
                 method: "POST",
                 json: body
             )
@@ -303,6 +348,13 @@ struct APIClient {
         return list.data
     }
 
+    func forms(directory: String?) async throws -> [FormInfo] {
+        let list: FormList = try await send(
+            request("/api/form", query: locationQuery(directory))
+        )
+        return list.data
+    }
+
     func replyForm(sessionID: String, formID: String, answer: [String: Any]) async throws {
         try await sendNoContent(
             request(
@@ -322,6 +374,22 @@ struct APIClient {
 
     private func escape(_ value: String) -> String {
         value.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? value
+    }
+
+    private func locationQuery(_ directory: String?) -> [URLQueryItem] {
+        guard let directory = directory?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !directory.isEmpty else { return [] }
+        return [URLQueryItem(name: "location[directory]", value: directory)]
+    }
+
+    private static func filesBody(_ attachments: [PendingUpload]) -> [[String: Any]] {
+        attachments.map { attachment in
+            [
+                "uri": "data:\(attachment.mime);base64,\(attachment.data.base64EncodedString())",
+                "name": attachment.name,
+                "source": ["type": "inline"],
+            ]
+        }
     }
 
     // MARK: - Events

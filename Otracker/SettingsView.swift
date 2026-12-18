@@ -8,7 +8,7 @@ struct SettingsView: View {
     @State private var reconnecting = false
 
     private var appVersion: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.5.0"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.6.0"
     }
 
     var body: some View {

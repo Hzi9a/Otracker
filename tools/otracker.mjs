@@ -4,9 +4,10 @@
 // Pair a phone:
 //   node tools/otracker.mjs pair http://192.168.1.20:4096 'server-password'
 //
-// Bridge run events to a phone via ntfy:
-//   OTRACKER_URL=http://localhost:4096 \
-//   OTRACKER_PASSWORD='server-password' \
+// Bridge run events to a phone via ntfy. Use the shared OpenCode service URL
+// (from `opencode service status`) so events from PC-started sessions arrive:
+//   OTRACKER_URL=http://127.0.0.1:49374 \
+//   OTRACKER_PASSWORD='service-password' \
 //   NTFY_TOPIC='otracker-your-random-topic' \
 //   node tools/otracker.mjs notify
 //
@@ -25,8 +26,8 @@ function usage() {
   notify
       Follow the OpenCode event stream and publish finished runs and
       permission requests. Environment:
-        OTRACKER_URL       server address (required)
-        OTRACKER_PASSWORD  server password (required)
+        OTRACKER_URL       shared service URL (required; from opencode service status)
+        OTRACKER_PASSWORD  service password (required)
         NTFY_TOPIC         ntfy topic; prints to stdout when unset
         NTFY_SERVER        default https://ntfy.sh
         NTFY_TOKEN         optional ntfy bearer token

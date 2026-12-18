@@ -1,15 +1,19 @@
-# Otracker 1.5.0
+# Otracker 1.6.0
 
-The Lock Screen Live Activity now keeps a persistent list of sessions showing
-the model, project, live elapsed time, and whether each run is working,
-finished, failed, or stopped. Multi-field question forms and permission
-prompts are included.
+Pick the agent and run slash commands from the app, and answer questions from
+sessions started on your computer right from the home screen.
 
 ## What it does
 
 - Starts on a new chat with a prompt and an attachment button.
 - Keeps sessions in a searchable slide-out sidebar.
-- Picks a model for a new chat, or switches the model of an existing session.
+- Picks an agent and a model for a new chat, or switches the agent and model
+  of an existing session.
+- Runs slash commands from the composer's command picker, or by sending
+  `/command args` like in the OpenCode TUI.
+- Shows pending questions from any active session on the home screen and in
+  the sidebar, so questions asked in sessions started on the computer can be
+  answered immediately.
 - Shows pending permission questions and lets you approve or reject them.
 - Answers the agent's multi-field question forms with validation.
 - Shows a persistent Lock Screen Live Activity with the model, project,
@@ -42,18 +46,25 @@ The IPA is unsigned and contains no developer identity.
 - Jailbroken iOS 15.0 or later. iPhone 8 Plus is supported.
 - OpenCode v2 on the computer: `npm install -g @opencode/cli`.
 
-Start the server with a password and bind it where the phone can reach it:
+Point Otracker at the shared OpenCode background service that your terminal
+sessions use. Expose it and pair:
 
 ```sh
-OPENCODE_SERVER_PASSWORD='choose-a-strong-password' \
-  opencode serve --hostname 0.0.0.0 --port 4096
+opencode service set hostname 0.0.0.0
+opencode service status
+opencode pair
 ```
 
-Use Tailscale rather than exposing the server to the public internet.
+Enter the service address and the pairing code from the link. A separate
+`opencode serve` process shares session history but cannot see pending
+questions or permissions from sessions running on the shared service.
+
+Use Tailscale or OpenTunnel rather than exposing the service publicly.
 
 ## Notes
 
-- Permissions can be watched but not approved from the phone yet.
+- Questions and permission approvals from computer-started sessions only
+  appear when Otracker and those sessions use the same OpenCode service.
 - The UI preview needs a web app served by the computer.
 - Background alerts are best effort once iOS suspends the app; the ntfy bridge
   in `tools/` is the reliable path and installs as a systemd user service.

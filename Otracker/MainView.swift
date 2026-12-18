@@ -90,9 +90,15 @@ struct HomeView: View {
     @State private var text = ""
     @State private var attachments: [PendingAttachment] = []
     @State private var showModelPicker = false
+    @State private var showAgentPicker = false
     @State private var showDirectoryPicker = false
+    @State private var activeForm: FormInfo?
     @State private var creating = false
     @State private var errorText: String?
+
+    private var directoryValue: String? {
+        app.lastDirectory.isEmpty ? nil : app.lastDirectory
+    }
 
     private var runningCount: Int {
         app.sessions.filter { app.isWorking($0) }.count
@@ -139,6 +145,11 @@ struct HomeView: View {
                             .foregroundColor(Ink.dim)
                             .padding(.top, 18)
                     }
+
+                    if !app.pendingForms.isEmpty {
+                        pendingQuestions
+                            .padding(.top, 24)
+                    }
                 }
                 .padding(.horizontal, 22)
                 .padding(.bottom, 24)
@@ -174,11 +185,17 @@ struct HomeView: View {
                 text: $text,
                 attachments: $attachments,
                 modelTitle: app.preferredModel?.name ?? "Server default",
+                agentTitle: app.preferredAgentTitle(for: directoryValue),
                 projectTitle: projectTitle,
+                commands: app.commands,
                 isSending: creating,
                 onSend: startChat,
                 onModel: { showModelPicker = true },
-                onProject: { showDirectoryPicker = true }
+                onAgent: { showAgentPicker = true },
+                onProject: { showDirectoryPicker = true },
+                onReloadCommands: {
+                    Task { await app.loadCommands(directory: directoryValue, force: true) }
+                }
             )
         }
         .background(Ink.bg.ignoresSafeArea())
@@ -193,9 +210,33 @@ struct HomeView: View {
             }
             .preferredColorScheme(.dark)
         }
+        .sheet(isPresented: $showAgentPicker) {
+            AgentPicker(
+                agents: app.agents,
+                selectedID: app.effectiveAgentID(for: directoryValue),
+                allowDefault: true,
+                onReload: {
+                    Task { await app.loadAgents(directory: directoryValue, force: true) }
+                }
+            ) { choice in
+                app.setPreferredAgent(choice)
+            }
+            .preferredColorScheme(.dark)
+        }
         .sheet(isPresented: $showDirectoryPicker) {
             DirectoryPicker(app: app) { path in
                 app.setLastDirectory(path ?? "")
+                let directory = app.lastDirectory.isEmpty ? nil : app.lastDirectory
+                Task {
+                    await app.loadAgents(directory: directory, force: true)
+                    await app.loadCommands(directory: directory, force: true)
+                }
+            }
+            .preferredColorScheme(.dark)
+        }
+        .sheet(item: $activeForm) { form in
+            FormSheet(form: form) { answer in
+                try await app.replyForm(sessionID: form.sessionID, formID: form.id, answer: answer)
             }
             .preferredColorScheme(.dark)
         }
@@ -208,7 +249,48 @@ struct HomeView: View {
                let location = try? await client.location() {
                 app.setLastDirectory(location.directory)
             }
+            await app.loadAgents(directory: directoryValue)
+            await app.loadCommands(directory: directoryValue)
         }
+    }
+
+    private var pendingQuestions: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Eyebrow(
+                text: app.pendingForms.count == 1 ? "Question waiting" : "Questions waiting",
+                color: Ink.accent
+            )
+
+            ForEach(app.pendingForms) { form in
+                HStack(alignment: .top, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(sessionTitle(for: form.sessionID))
+                            .font(Mono.font(9))
+                            .foregroundColor(Ink.dim)
+                            .lineLimit(1)
+                        Text(form.title)
+                            .font(Mono.font(11, weight: .medium))
+                            .foregroundColor(Ink.heading)
+                            .lineLimit(2)
+                        Text("\(form.fields.filter { $0.hidden != true }.count) fields")
+                            .font(Mono.font(9))
+                            .foregroundColor(Ink.dim)
+                    }
+                    Spacer(minLength: 6)
+                    Button("ANSWER") {
+                        activeForm = form
+                    }
+                    .buttonStyle(SmallButtonStyle(tint: Ink.heading))
+                }
+                .padding(10)
+                .background(Ink.panel)
+                .overlay(Rectangle().stroke(Ink.lineStrong, lineWidth: 1))
+            }
+        }
+    }
+
+    private func sessionTitle(for id: String) -> String {
+        app.sessions.first(where: { $0.id == id })?.displayTitle ?? "Session"
     }
 
     private var topBar: some View {
@@ -277,12 +359,28 @@ struct HomeView: View {
 
         Task { @MainActor in
             do {
-                let session = try await app.createAndPrompt(
-                    text: payload,
-                    directory: directory,
-                    model: app.preferredModel,
-                    attachments: uploads
-                )
+                await app.loadCommands(directory: directory)
+                let command = app.parseCommand(trimmed, directory: directory)
+                let agent = app.effectiveAgentID(for: directory)
+                let session: SessionInfo
+                if let command = command {
+                    session = try await app.createAndRunCommand(
+                        name: command.name,
+                        arguments: command.arguments,
+                        directory: directory,
+                        model: app.preferredModel,
+                        agent: agent,
+                        attachments: uploads
+                    )
+                } else {
+                    session = try await app.createAndPrompt(
+                        text: payload,
+                        directory: directory,
+                        model: app.preferredModel,
+                        agent: agent,
+                        attachments: uploads
+                    )
+                }
                 text = ""
                 attachments = []
                 onStarted(session)

@@ -15,7 +15,7 @@ struct SidebarView: View {
     }
 
     private var version: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.5.0"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.6.0"
     }
 
     private var filtered: [SessionInfo] {
@@ -166,6 +166,7 @@ struct SidebarView: View {
     private func sessionRow(_ session: SessionInfo) -> some View {
         let working = app.isWorking(session)
         let selected = selectedID == session.id
+        let questions = app.pendingForms.filter { $0.sessionID == session.id }.count
 
         return Button {
             selectedID = session.id
@@ -202,6 +203,14 @@ struct SidebarView: View {
                             Eyebrow(
                                 text: session.outcome ?? "Idle",
                                 color: session.outcome == "failed" ? Ink.danger : Ink.dim,
+                                size: 8
+                            )
+                        }
+
+                        if questions > 0 {
+                            Eyebrow(
+                                text: questions == 1 ? "Question" : "\(questions) questions",
+                                color: Ink.accent,
                                 size: 8
                             )
                         }

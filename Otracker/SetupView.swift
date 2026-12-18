@@ -38,7 +38,7 @@ struct SetupView: View {
 
                 VStack(spacing: 14) {
                     InkField(label: "Server address") {
-                        TextField("192.168.1.20:4096", text: $url)
+                        TextField("http://192.168.1.20:49374", text: $url)
                             .keyboardType(.URL)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled(true)
@@ -90,7 +90,7 @@ struct SetupView: View {
 
                 VStack(alignment: .leading, spacing: 12) {
                     Eyebrow(text: "On your computer", color: Ink.dim)
-                    Text("opencode serve --hostname 0.0.0.0")
+                    Text("opencode service set hostname 0.0.0.0\nopencode pair")
                         .font(Mono.font(12))
                         .foregroundColor(Ink.strong)
                         .padding(12)
@@ -98,7 +98,7 @@ struct SetupView: View {
                         .background(Ink.panel)
                         .overlay(Rectangle().stroke(Ink.line, lineWidth: 1))
 
-                    Text("The password comes from opencode serve, or the one you set in OPENCODE_SERVER_PASSWORD. A pairing code also works. Allow Local Network access when iOS asks. Use a Tailscale address to reach the same port from anywhere.")
+                    Text("Connect to the OpenCode background service your terminal uses, not a separate opencode serve process. Use the address from opencode service status and paste the code from the pairing link, or the service password from ~/.config/opencode/service.json. This lets you answer questions and permissions from sessions started on your computer. Allow Local Network access when iOS asks. Use a Tailscale or OpenTunnel address to connect from anywhere.")
                         .font(Sans.font(12))
                         .foregroundColor(Ink.muted)
                         .lineSpacing(3)

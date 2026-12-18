@@ -165,14 +165,19 @@ struct Composer: View {
     @Binding var attachments: [PendingAttachment]
 
     let modelTitle: String
+    let agentTitle: String
     let projectTitle: String?
+    let commands: [CommandInfo]
     let isSending: Bool
     let onSend: () -> Void
     let onModel: () -> Void
+    let onAgent: () -> Void
     var onProject: (() -> Void)?
+    var onReloadCommands: (() -> Void)?
 
     @State private var showPhotoPicker = false
     @State private var showFilePicker = false
+    @State private var showCommandPicker = false
     @State private var attachmentError: String?
     @StateObject private var speech = SpeechRecognizer()
     @FocusState private var focused: Bool
@@ -248,6 +253,19 @@ struct Composer: View {
                 .disabled(attachments.count >= 4)
                 .accessibilityLabel("Attach a photo or file")
 
+                Button {
+                    showCommandPicker = true
+                } label: {
+                    Image(systemName: "terminal")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundColor(Ink.body)
+                        .frame(width: 38, height: 38)
+                        .overlay(Rectangle().stroke(Ink.line, lineWidth: 1))
+                }
+                .buttonStyle(PlainButtonStyle())
+                .accessibilityLabel("Commands")
+                .disabled(isSending)
+
                 ZStack(alignment: .topLeading) {
                     if text.isEmpty {
                         Text("WRITE A PROMPT")
@@ -309,6 +327,7 @@ struct Composer: View {
             }
 
             HStack(spacing: 8) {
+                chip(label: "AGENT", value: agentTitle, action: onAgent)
                 chip(label: "MODEL", value: modelTitle, action: onModel)
 
                 if let projectTitle = projectTitle, let onProject = onProject {
@@ -328,6 +347,16 @@ struct Composer: View {
                 addImages(images)
             }
             .ignoresSafeArea()
+        }
+        .sheet(isPresented: $showCommandPicker) {
+            CommandPicker(
+                commands: commands,
+                onReload: onReloadCommands,
+                onSelect: { command in
+                    insert(command)
+                }
+            )
+            .preferredColorScheme(.dark)
         }
         .fileImporter(
             isPresented: $showFilePicker,
@@ -380,6 +409,19 @@ struct Composer: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PlainButtonStyle())
+    }
+
+    private func insert(_ command: CommandInfo) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let args: String
+        if trimmed.hasPrefix("/") {
+            let body = trimmed.dropFirst()
+            let existing = body.prefix { !$0.isWhitespace }
+            args = String(body.dropFirst(existing.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+        } else {
+            args = trimmed
+        }
+        text = args.isEmpty ? "/\(command.name) " : "/\(command.name) \(args)"
     }
 
     private func send() {
